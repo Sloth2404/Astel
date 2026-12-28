@@ -20,8 +20,10 @@ import com.nocturne.music.R
 import com.nocturne.music.core.playback.NowPlayingState
 import com.nocturne.music.core.playback.PlaybackController
 import com.nocturne.music.core.playback.PlaybackState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -144,6 +146,16 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
 
         private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
+        // Only one artwork render may be in flight. Switching tracks cancels the previous load so
+        // a slow old cover can never overwrite the widget after the new track has taken over.
+        private var artRenderJob: Job? = null
+        private var activeArtRequestId = 0L
+        private var activeArtUri: String? = null
+        private var pendingArtState: PlaybackState? = null
+
+        private const val FAILED_ART_RETRY_TTL_MS = 15_000L
+        private val failedArtAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
         /**
          * Resolves the PlaybackController singleton across components.
          */
@@ -157,43 +169,128 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
             }.getOrNull()
         }
 
+        /** Current controller state, falling back to the last persisted state when idle. */
+        internal fun resolveState(context: Context): PlaybackState {
+            val controllerState = getPlaybackController(context)?.playbackState?.value
+            val persisted = WidgetPersistence.getPersistedState(context)
+            return if (controllerState != null && !controllerState.nowPlaying.title.isNullOrBlank()) {
+                controllerState
+            } else if (persisted != null) {
+                PlaybackState(
+                    nowPlaying = NowPlayingState(
+                        title = persisted.title,
+                        artist = persisted.artist,
+                        artworkUri = persisted.artworkUri
+                    ),
+                    isPlaying = false
+                )
+            } else {
+                controllerState ?: PlaybackState()
+            }
+        }
+
+        private fun isRecentArtFailure(artUri: String): Boolean {
+            val failedAt = failedArtAt[artUri] ?: return false
+            if (System.currentTimeMillis() - failedAt <= FAILED_ART_RETRY_TTL_MS) return true
+            failedArtAt.remove(artUri)
+            return false
+        }
+
+        /**
+         * True when this state can be rendered immediately without showing a placeholder over
+         * artwork that is still being prepared for a new track.
+         */
+        internal fun hasRenderableArtwork(context: Context, state: PlaybackState): Boolean {
+            val artUri = state.nowPlaying.artworkUri
+            if (artUri.isNullOrBlank()) return true
+            if (isRecentArtFailure(artUri)) return true
+            return WidgetBitmapCache.hasAllCardVariants(artUri) ||
+                WidgetPersistence.hasPersistedArtworkFor(context, artUri)
+        }
+
+        /**
+         * Persists the current state. Rendered bitmaps are only written when they belong to an
+         * artwork URI that is not already committed on disk; play/pause metadata updates reuse
+         * the existing generation instead of re-encoding every bitmap.
+         */
+        private fun persistState(context: Context, state: PlaybackState) {
+            if (state.nowPlaying.title.isNullOrBlank()) return
+            val artUri = state.nowPlaying.artworkUri
+            if (artUri.isNullOrBlank()) {
+                WidgetPersistence.saveState(context, state)
+                return
+            }
+            val cacheReady = WidgetBitmapCache.hasAllCardVariants(artUri)
+            val persistedReady = WidgetPersistence.hasPersistedArtworkFor(context, artUri)
+            if (cacheReady && !persistedReady) {
+                val cardBitmap = WidgetBitmapCache.getCard(artUri)
+                val circleBitmap = WidgetBitmapCache.getCircle(artUri)
+                val bucketBitmaps = WidgetBlurBucket.entries.mapNotNull { bucket ->
+                    WidgetBitmapCache.getBucket(bucket, artUri)?.let { bucket to it }
+                }.toMap()
+                WidgetPersistence.saveState(context, state, cardBitmap, circleBitmap, bucketBitmaps)
+            } else {
+                WidgetPersistence.saveState(context, state)
+            }
+        }
+
         /**
          * Broadcasts a state update to all active Nocturne widgets across all sizes.
+         *
+         * The widget is always rendered from a complete (metadata + matching artwork) snapshot:
+         * - cached artwork for the new track -> swap immediately
+         * - artwork still loading -> keep the previous complete widget until the new bitmap set
+         *   is ready, then swap metadata and artwork together in a single update
+         * - no artwork URI / previous load failed -> render the metadata with the placeholder
          */
         fun updateAll(context: Context, state: PlaybackState? = null) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val currentState = state ?: getPlaybackController(context)?.playbackState?.value ?: PlaybackState()
-
             val artUri = currentState.nowPlaying.artworkUri
-            // Persist valid playback metadata & bitmaps to disk so widgets survive app closure
-            if (!currentState.nowPlaying.title.isNullOrBlank()) {
-                val cardBitmap = artUri?.let { WidgetBitmapCache.getCard(it) }
-                val circleBitmap = artUri?.let { WidgetBitmapCache.getCircle(it) }
-                val bucketBitmaps = artUri?.let { uri ->
-                    WidgetBlurBucket.entries.mapNotNull { b -> WidgetBitmapCache.getBucket(b, uri)?.let { b to it } }.toMap()
-                } ?: emptyMap()
-                WidgetPersistence.saveState(context, currentState, cardBitmap, circleBitmap, bucketBitmaps)
-            }
 
-            // Immediately load crystal-clear Ultra HD artwork when track changes
-            if (!artUri.isNullOrBlank() && !WidgetBitmapCache.hasAllCardVariants(artUri)) {
-                ensureArtCachedAsync(context, artUri, currentState) {
-                    broadcastUpdate(context, appWidgetManager)
-                }
+            if (hasRenderableArtwork(context, currentState)) {
+                persistState(context, currentState)
+                broadcastUpdate(context, appWidgetManager)
+                return
             }
-
-            broadcastUpdate(context, appWidgetManager)
+            if (!artUri.isNullOrBlank()) {
+                // Do not publish new metadata with a black placeholder while the new cover is
+                // being decoded/centre-cropped. The existing widget stays intact until ready.
+                ensureArtCachedAsync(context, artUri, currentState)
+            }
         }
 
         internal fun ensureArtCachedAsync(
             context: Context,
             artUri: String,
             state: PlaybackState,
-            onReady: () -> Unit,
         ) {
-            coroutineScope.launch {
-                val rawBitmap = WidgetImageProcessor.loadArtworkBitmap(context, artUri, 640)
-                if (rawBitmap != null) {
+            val appContext = context.applicationContext
+            if (activeArtUri == artUri && artRenderJob?.isActive == true) {
+                // Play/pause or metadata can change while the cover is still rendering; remember
+                // the newest state so the completed render publishes it instead of a stale one.
+                pendingArtState = state
+                return
+            }
+            artRenderJob?.cancel()
+            val requestId = ++activeArtRequestId
+            activeArtUri = artUri
+            pendingArtState = state
+            failedArtAt.remove(artUri)
+
+            artRenderJob = coroutineScope.launch {
+                try {
+                    val rawBitmap = WidgetImageProcessor.loadArtworkBitmap(appContext, artUri, 640)
+                    if (requestId != activeArtRequestId) return@launch
+                    if (rawBitmap == null) {
+                        failedArtAt[artUri] = System.currentTimeMillis()
+                        val latest = pendingArtState ?: state
+                        if (!latest.nowPlaying.title.isNullOrBlank()) {
+                            WidgetPersistence.saveState(appContext, latest)
+                        }
+                        broadcastUpdate(appContext, AppWidgetManager.getInstance(appContext))
+                        return@launch
+                    }
                     val generated = withContext(Dispatchers.Default) {
                         val circle = WidgetImageProcessor.createCircularArtwork(rawBitmap, 200)
                         val card = WidgetImageProcessor.createMultiStopProgressiveBlurCard(rawBitmap, 500, 500)
@@ -209,13 +306,42 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
                         }
                         Triple(card, circle, buckets)
                     }
+                    // The track may have changed while we were decoding/cropping. Drop this
+                    // result instead of caching or broadcasting a now-stale cover.
+                    if (requestId != activeArtRequestId) return@launch
+                    failedArtAt.remove(artUri)
                     WidgetBitmapCache.putCard(artUri, generated.first)
                     WidgetBitmapCache.putCircle(artUri, generated.second)
                     generated.third.forEach { (bucket, bmp) ->
                         WidgetBitmapCache.putBucket(bucket, artUri, bmp)
                     }
-                    WidgetPersistence.saveState(context, state, generated.first, generated.second, generated.third)
-                    onReady()
+                    val latest = pendingArtState ?: state
+                    WidgetPersistence.saveState(
+                        appContext,
+                        latest,
+                        generated.first,
+                        generated.second,
+                        generated.third,
+                    )
+                    broadcastUpdate(appContext, AppWidgetManager.getInstance(appContext))
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.e("NocturneWidget", "Failed to render widget artwork for $artUri", t)
+                    if (requestId == activeArtRequestId) {
+                        failedArtAt[artUri] = System.currentTimeMillis()
+                        val latest = pendingArtState ?: state
+                        if (!latest.nowPlaying.title.isNullOrBlank()) {
+                            WidgetPersistence.saveState(appContext, latest)
+                        }
+                        broadcastUpdate(appContext, AppWidgetManager.getInstance(appContext))
+                    }
+                } finally {
+                    if (requestId == activeArtRequestId) {
+                        artRenderJob = null
+                        activeArtUri = null
+                        pendingArtState = null
+                    }
                 }
             }
         }
@@ -314,39 +440,27 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        val controllerState = getPlaybackController(context)?.playbackState?.value
-        val persisted = WidgetPersistence.getPersistedState(context)
-        val state = if (controllerState != null && !controllerState.nowPlaying.title.isNullOrBlank()) {
-            controllerState
-        } else if (persisted != null) {
-            PlaybackState(
-                nowPlaying = NowPlayingState(
-                    title = persisted.title,
-                    artist = persisted.artist,
-                    artworkUri = persisted.artworkUri
-                ),
-                isPlaying = false
-            )
-        } else {
-            controllerState ?: PlaybackState()
-        }
-
+        val state = resolveState(context)
         val artUri = state.nowPlaying.artworkUri
 
-        // 1. Immediately update all widgets with cached art or metadata
-        for (appWidgetId in appWidgetIds) {
-            val views = buildResponsiveRemoteViews(context, appWidgetId, state, appWidgetManager)
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+        // 1. Immediately update only when artwork (cached or committed on disk) is available for
+        // this exact URI. If the new cover is still rendering, keep the current widget intact.
+        if (hasRenderableArtwork(context, state)) {
+            persistState(context, state)
+            for (appWidgetId in appWidgetIds) {
+                val views = buildResponsiveRemoteViews(context, appWidgetId, state, appWidgetManager)
+                appWidgetManager.updateAppWidget(appWidgetId, views)
+            }
         }
 
-        // 2. Asynchronously load and generate 4K HD artwork if not cached
-        if (!artUri.isNullOrBlank() && !WidgetBitmapCache.hasAllCardVariants(artUri)) {
-            ensureArtCachedAsync(context, artUri, state) {
-                for (appWidgetId in appWidgetIds) {
-                    val updatedViews = buildResponsiveRemoteViews(context, appWidgetId, state, appWidgetManager)
-                    appWidgetManager.updateAppWidget(appWidgetId, updatedViews)
-                }
-            }
+        // 2. Asynchronously prepare the full-bleed artwork set if it is not yet available. The
+        // completed renderer broadcasts a single update containing both metadata and artwork.
+        if (!artUri.isNullOrBlank() &&
+            !WidgetBitmapCache.hasAllCardVariants(artUri) &&
+            !WidgetPersistence.hasPersistedArtworkFor(context, artUri) &&
+            !isRecentArtFailure(artUri)
+        ) {
+            ensureArtCachedAsync(context, artUri, state)
         }
     }
 
@@ -357,24 +471,18 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
         newOptions: android.os.Bundle?
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        val controllerState = getPlaybackController(context)?.playbackState?.value
-        val persisted = WidgetPersistence.getPersistedState(context)
-        val state = if (controllerState != null && !controllerState.nowPlaying.title.isNullOrBlank()) {
-            controllerState
-        } else if (persisted != null) {
-            PlaybackState(
-                nowPlaying = NowPlayingState(
-                    title = persisted.title,
-                    artist = persisted.artist,
-                    artworkUri = persisted.artworkUri
-                ),
-                isPlaying = false
-            )
+        val state = resolveState(context)
+        if (hasRenderableArtwork(context, state)) {
+            val views = buildResponsiveRemoteViews(context, appWidgetId, state, appWidgetManager)
+            appWidgetManager.updateAppWidget(appWidgetId, views)
         } else {
-            controllerState ?: PlaybackState()
+            val artUri = state.nowPlaying.artworkUri
+            if (!artUri.isNullOrBlank()) {
+                // Resize happened while the new cover is still rendering; the render completion
+                // broadcasts an update that rebuilds every bucket for the new dimensions.
+                ensureArtCachedAsync(context, artUri, state)
+            }
         }
-        val views = buildResponsiveRemoteViews(context, appWidgetId, state, appWidgetManager)
-        appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
     /**
@@ -521,8 +629,10 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
 
     private fun bindCircleArtwork(context: Context, views: RemoteViews, state: PlaybackState) {
         val artUri = state.nowPlaying.artworkUri
-        val circleBitmap = (artUri?.let { WidgetBitmapCache.getCircle(it) })
-            ?: WidgetPersistence.getPersistedCircleBitmap(context)
+        val circleBitmap = artUri?.let { uri ->
+            WidgetBitmapCache.getCircle(uri)
+                ?: WidgetPersistence.getPersistedCircleBitmap(context, expectedArtworkUri = uri)
+        }
 
         if (circleBitmap != null) {
             views.setImageViewBitmap(R.id.widget_art_image, circleBitmap)
@@ -580,8 +690,10 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
 
     private fun bindArtwork(context: Context, views: RemoteViews, state: PlaybackState) {
         val artUri = state.nowPlaying.artworkUri
-        val cardBitmap = (artUri?.let { WidgetBitmapCache.getCard(it) })
-            ?: WidgetPersistence.getPersistedCardBitmap(context)
+        val cardBitmap = artUri?.let { uri ->
+            WidgetBitmapCache.getCard(uri)
+                ?: WidgetPersistence.getPersistedCardBitmap(context, expectedArtworkUri = uri)
+        }
 
         if (cardBitmap != null) {
             views.setImageViewBitmap(R.id.widget_art_image, cardBitmap)
@@ -599,8 +711,14 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
         fallbackRes: Int = R.drawable.widget_art_preview_black,
     ) {
         val artUri = state.nowPlaying.artworkUri
-        val cardBitmap = (artUri?.let { WidgetBitmapCache.getBucket(bucket, it) })
-            ?: WidgetPersistence.getPersistedBucketBitmap(context, bucket)
+        val cardBitmap = artUri?.let { uri ->
+            WidgetBitmapCache.getBucket(bucket, uri)
+                ?: WidgetPersistence.getPersistedBucketBitmap(
+                    context = context,
+                    bucket = bucket,
+                    expectedArtworkUri = uri,
+                )
+        }
 
         if (cardBitmap != null) {
             views.setImageViewBitmap(viewId, cardBitmap)

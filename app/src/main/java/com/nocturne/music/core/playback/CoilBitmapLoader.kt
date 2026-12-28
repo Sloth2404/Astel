@@ -12,6 +12,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import coil.size.Scale
 import coil.request.SuccessResult
+import com.nocturne.music.core.artwork.ArtworkBitmapCropper
 import com.nocturne.music.core.artwork.ArtworkKey
 import com.nocturne.music.core.data.repository.DownloadRepository
 import com.nocturne.music.core.utils.ArtworkUtils
@@ -53,6 +54,7 @@ class CoilBitmapLoader(private val context: Context) : BitmapLoader {
 
     companion object {
         internal const val NEGATIVE_CACHE_TTL_MS = 60_000L
+        internal const val ARTWORK_SIZE_PX = 512
         private const val MAX_NEGATIVE_ENTRIES = 64
 
         internal fun buildCandidateUrls(
@@ -103,9 +105,13 @@ class CoilBitmapLoader(private val context: Context) : BitmapLoader {
     private val failedKeys = ConcurrentHashMap<String, Long>()
 
     private suspend fun executeBitmapRequest(target: String): Bitmap? {
+        // Decode at the final square size without cropping yet. BitmapLoader consumers such as
+        // notifications, Android Auto and third-party system widgets (e.g. Nothing Media Player)
+        // receive the bitmap we return, so it must already be a full-bleed square rather than a
+        // fitted 4:3 thumbnail with black bars / side panels.
         val request = ImageRequest.Builder(context)
             .data(target)
-            .size(512, 512)
+            .size(ARTWORK_SIZE_PX, ARTWORK_SIZE_PX)
             .scale(Scale.FIT)
             .allowHardware(false)
             .crossfade(false)
@@ -115,6 +121,10 @@ class CoilBitmapLoader(private val context: Context) : BitmapLoader {
             (success.drawable as? BitmapDrawable)?.bitmap ?: success.drawable.toBitmap()
         }
     }
+
+    /** Strips baked-in letterboxing, then CENTER_CROPs to a full-bleed square. */
+    private suspend fun normalizeSessionArtwork(bitmap: Bitmap): Bitmap =
+        ArtworkBitmapCropper.normalizeSquareArtwork(bitmap, ARTWORK_SIZE_PX)
 
     override fun supportsMimeType(mimeType: String): Boolean {
         return mimeType.startsWith("image/")
@@ -126,7 +136,7 @@ class CoilBitmapLoader(private val context: Context) : BitmapLoader {
             try {
                 val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size)
                 if (bitmap != null) {
-                    future.set(bitmap)
+                    future.set(normalizeSessionArtwork(bitmap))
                 } else {
                     future.setException(IllegalArgumentException("Failed to decode bitmap"))
                 }
@@ -162,9 +172,13 @@ class CoilBitmapLoader(private val context: Context) : BitmapLoader {
                         if (loaded != null) break
                     }
                     if (loaded == null && !rawUri.startsWith("http", ignoreCase = true)) {
-                        loaded = ArtworkUtils.extractLocalAudioArtworkBitmap(context, rawUri, 512)
+                        loaded = ArtworkUtils.extractLocalAudioArtworkBitmap(context, rawUri, ARTWORK_SIZE_PX)
                     }
                     if (loaded != null) {
+                        // The bitmap is handed straight to Media3's platform session/metadata,
+                        // notifications and third-party home-screen media widgets. Normalize it
+                        // once here so every consumer gets the same full-bleed square cover.
+                        loaded = normalizeSessionArtwork(loaded)
                         failedKeys.remove(cacheKey)
                         lastKnownByCanonicalKey.put(cacheKey, loaded)
                     } else {

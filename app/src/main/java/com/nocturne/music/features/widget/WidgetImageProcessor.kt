@@ -15,6 +15,10 @@ import android.net.Uri
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import coil.size.Scale
+import com.nocturne.music.core.artwork.ArtworkBitmapCropper
+import com.nocturne.music.core.utils.CropLetterboxTransformation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,32 +33,41 @@ object WidgetImageProcessor {
     suspend fun loadArtworkBitmap(context: Context, uriString: String?, targetSizePx: Int = 500): Bitmap? {
         if (uriString.isNullOrBlank()) return null
         return withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 // Upgrade to master Ultra HD URL (2048px source) like in-app player
                 val ultraUrl = com.nocturne.music.core.utils.ArtworkUtils.getUltraArtworkUrl(uriString) ?: uriString
                 val loader = context.imageLoader
-                val request = ImageRequest.Builder(context)
-                    .data(Uri.parse(ultraUrl))
-                    .size(targetSizePx, targetSizePx)
-                    .allowHardware(false) // Must be software bitmap for RemoteViews and Canvas compositing
-                    .build()
-                val primaryResult = (loader.execute(request) as? SuccessResult)?.drawable
-                val resolvedDrawable = primaryResult ?: run {
+                fun requestFor(target: String): ImageRequest =
+                    ImageRequest.Builder(context)
+                        .data(Uri.parse(target))
+                        .size(targetSizePx, targetSizePx)
+                        .scale(Scale.FIT)
+                        .allowHardware(false) // Must be software bitmap for RemoteViews and Canvas compositing
+                        .build()
+                val primaryDrawable = (loader.execute(requestFor(ultraUrl)) as? SuccessResult)?.drawable
+                val resolvedDrawable = primaryDrawable ?: run {
                     val localFallback = com.nocturne.music.core.data.repository.DownloadRepository.resolveLocalArtworkFallback(uriString)
                         ?: com.nocturne.music.core.data.repository.DownloadRepository.resolveLocalArtworkFallback(ultraUrl)
                     localFallback?.let {
-                        val fallbackReq = ImageRequest.Builder(context)
-                            .data(Uri.parse(it))
-                            .size(targetSizePx, targetSizePx)
-                            .allowHardware(false)
-                            .build()
-                        (loader.execute(fallbackReq) as? SuccessResult)?.drawable
+                        (loader.execute(requestFor(it)) as? SuccessResult)?.drawable
                     }
                 }
-                (resolvedDrawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let {
-                    it.copy(Bitmap.Config.ARGB_8888, true)
-                }
-            }.getOrNull()
+                val raw = (resolvedDrawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                    ?: return@withContext null
+                // YouTube thumbnails (hqdefault/sddefault) are 4:3 frames with baked-in black
+                // letterbox bars around the real 16:9 image. Strip those bars here, before the
+                // per-widget CENTER_CROP, so the bars/side panels are never baked into widget
+                // bitmaps. The crop is non-destructive and falls back to the raw bitmap if the
+                // source has no uniform bars.
+                val sanitized = runCatching {
+                    CropLetterboxTransformation().transform(raw, coil.size.Size.ORIGINAL)
+                }.getOrDefault(raw)
+                sanitized.copy(Bitmap.Config.ARGB_8888, true)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 
@@ -353,26 +366,8 @@ object WidgetImageProcessor {
         return rounded
     }
 
-    private fun cropToAspectRatio(source: Bitmap, targetW: Int, targetH: Int): Bitmap {
-        val srcW = source.width
-        val srcH = source.height
-        val targetAspect = targetW.toFloat() / targetH
-        val srcAspect = srcW.toFloat() / srcH
-
-        val cropW: Int
-        val cropH: Int
-        if (srcAspect > targetAspect) {
-            cropH = srcH
-            cropW = (srcH * targetAspect).toInt()
-        } else {
-            cropW = srcW
-            cropH = (srcW / targetAspect).toInt()
-        }
-        val left = ((srcW - cropW) / 2).coerceAtLeast(0)
-        val top = ((srcH - cropH) / 2).coerceAtLeast(0)
-        val cropped = Bitmap.createBitmap(source, left, top, cropW, cropH)
-        return Bitmap.createScaledBitmap(cropped, targetW, targetH, true)
-    }
+    private fun cropToAspectRatio(source: Bitmap, targetW: Int, targetH: Int): Bitmap =
+        ArtworkBitmapCropper.centerCrop(source, targetW, targetH)
 
     /**
      * Fast, lightweight stack blur algorithm in pure Kotlin.

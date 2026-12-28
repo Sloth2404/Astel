@@ -27,10 +27,11 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.nocturne.music"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 35
-        versionCode = 48
-        versionName = "1.8.39"
+        versionCode = 49
+        versionName = "1.8.40"
         manifestPlaceholders["appAuthRedirectScheme"] = "nocturne"
 
         // Native FLAC codec (app/src/main/cpp) — Lossless quality tier.
