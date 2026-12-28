@@ -1,18 +1,22 @@
 {
-  "versionCode": 49,
-  "versionName": "1.8.40",
-  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.40/Nocturne-v1.8.40-release.apk",
+  "versionCode": 50,
+  "versionName": "1.8.41",
+  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.41/Nocturne-v1.8.41-release.apk",
   "size": "64.5 MB",
   "releaseDate": "29 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
+      "title": "Nothing OS media widget artwork fix",
+      "description": "MediaSession now publishes a signed content:// artwork URI backed by a normalized 512x512 full-bleed CENTER_CROP cover, in addition to the square bitmap. System widgets that load the album-art URI themselves (including Nothing OS Media Player) now receive a full-bleed square image with no black letterbox bars or side panels. Nocturne's own UI continues to use the original full-resolution artwork."
+    },
+    {
       "title": "Full-bleed widget and media artwork",
-      "description": "Album covers now use exact CENTER_CROP scaling in Nocturne widgets and in the MediaSession artwork published to notifications and system media widgets. Baked-in black letterbox bars and grey side panels are stripped first, and artwork is cropped without stretching or padding. Track changes cancel stale renders and swap metadata with matching artwork in one update, without black placeholder flashes."
+      "description": "Nocturne widgets and media-session bitmaps strip baked-in letterboxing and grey side panels and use exact CENTER_CROP scaling. Track changes cancel stale renders and swap metadata with matching artwork in one update."
     },
     {
       "title": "Icon-only Now Playing controls",
-      "description": "The six Now Playing controls (Previous, Play/Pause, Next, Lyrics, Add to Playlist and Queue) are bare white icons with no circular backgrounds, borders, glass, shadows, elevation, ripples or active containers. Play/Pause remains larger than Previous and Next, and the bottom row stays evenly distributed."
+      "description": "The six Now Playing controls are bare white icons with no circular backgrounds, borders, glass, shadows, elevation, ripples or active containers."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

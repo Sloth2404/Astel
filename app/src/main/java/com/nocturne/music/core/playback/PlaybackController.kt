@@ -50,8 +50,11 @@ import com.nocturne.music.core.sources.TrackMatcher
 import com.nocturne.music.core.utils.NocturneLog
 import com.nocturne.music.core.utils.TrackNormalizer
 import com.nocturne.music.core.artwork.AlbumArtworkRepository
+import com.nocturne.music.core.artwork.EXTRA_ORIGINAL_ARTWORK_URI
+import com.nocturne.music.core.artwork.SessionArtworkUris
 import com.nocturne.music.core.artwork.albumArtworkNeighborIndices
 import com.nocturne.music.core.artwork.albumArtworkQueryFor
+import com.nocturne.music.core.artwork.originalArtworkUriString
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -77,9 +80,9 @@ data class NowPlayingState(
             mediaId = item?.mediaId,
             title = item?.mediaMetadata?.title?.toString(),
             artist = item?.mediaMetadata?.artist?.toString(),
-            rawArtUri = item?.mediaMetadata?.artworkUri?.toString(),
+            rawArtUri = item?.mediaMetadata?.originalArtworkUriString(),
             mediaUri = item?.localConfiguration?.uri?.toString()
-        ) ?: item?.mediaMetadata?.artworkUri?.toString()
+        ) ?: item?.mediaMetadata?.originalArtworkUriString()
     )
 }
 
@@ -218,7 +221,7 @@ class PlaybackController @Inject constructor(
                 speedDialRecordedEntryIds.remove(oldest)
             }
         }
-        val artworkUrl = item.mediaMetadata.artworkUri?.toString().orEmpty()
+        val artworkUrl = item.mediaMetadata.originalArtworkUriString().orEmpty()
         speedDialRepository.recordTrackPlay(id, title, artworkUrl)
     }
     private var nextTrackIdForCanvas: String? = null
@@ -364,14 +367,23 @@ class PlaybackController @Inject constructor(
                     rawArtUri = restoredRawArt,
                     mediaUri = uri.toString()
                 ) ?: restoredRawArt
+                val restoreExtras = Bundle().apply {
+                    if (!resolvedArtUri.isNullOrBlank()) {
+                        putString(EXTRA_ORIGINAL_ARTWORK_URI, resolvedArtUri)
+                    }
+                }
                 val metadata = MediaMetadata.Builder()
                     .setTitle(persisted.title)
                     .setArtist(persisted.artist)
                     .apply {
                         if (!resolvedArtUri.isNullOrBlank()) {
-                            setArtworkUri(Uri.parse(resolvedArtUri))
+                            setArtworkUri(
+                                SessionArtworkUris.sessionUri(context, resolvedArtUri)
+                                    ?: Uri.parse(resolvedArtUri)
+                            )
                         }
                     }
+                    .setExtras(restoreExtras)
                     .build()
                 val restoredItem = MediaItem.Builder()
                     .setMediaId(mediaId)
@@ -1032,7 +1044,7 @@ class PlaybackController @Inject constructor(
                             val np = _playbackState.value.nowPlaying
                             val title  = np.title ?: mediaItem.mediaMetadata.title?.toString() ?: ""
                             val artist = np.artist ?: mediaItem.mediaMetadata.artist?.toString() ?: ""
-                            val artwork = np.artworkUri ?: mediaItem.mediaMetadata.artworkUri?.toString() ?: ""
+                            val artwork = np.artworkUri ?: mediaItem.mediaMetadata.originalArtworkUriString() ?: ""
 
                             val searchResult = com.nocturne.music.core.music.SearchResult(
                                 videoId = videoId,
@@ -1865,8 +1877,8 @@ class PlaybackController @Inject constructor(
                     !TrackNormalizer.isWeakArtistName(curArtist)
                 if (!repairedOverWeak) return true
             }
-            val liveArt = liveItem.mediaMetadata.artworkUri?.toString()
-            val curArt = currentItem?.mediaMetadata?.artworkUri?.toString()
+            val liveArt = liveItem.mediaMetadata.originalArtworkUriString()
+            val curArt = currentItem?.mediaMetadata?.originalArtworkUriString()
             if (curArt != null && liveArt != curArt) return true
             if (curArt == null && liveArt != null && liveArt != nowPlaying.artworkUri) return true
             return false

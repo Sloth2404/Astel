@@ -27,6 +27,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.nocturne.music.core.artwork.originalArtworkUriString
 import com.nocturne.music.core.audio.PcmEncoding
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -2980,7 +2981,7 @@ class NocturnePlaybackService : MediaLibraryService() {
                     videoId    = videoId,
                     title      = currentMediaItem.mediaMetadata.title?.toString() ?: "",
                     uploader   = currentMediaItem.mediaMetadata.artist?.toString() ?: "",
-                    thumbnailUrl = currentMediaItem.mediaMetadata.artworkUri?.toString() ?: "",
+                    thumbnailUrl = currentMediaItem.mediaMetadata.originalArtworkUriString().orEmpty(),
                     durationSeconds = 0,
                     type       = "song",
                     canonicalId = "",

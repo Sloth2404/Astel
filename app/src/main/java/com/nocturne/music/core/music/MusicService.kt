@@ -1,6 +1,7 @@
 package com.nocturne.music.core.music
 
 import com.nocturne.music.core.utils.NocturneLog
+import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -13,6 +14,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.nocturne.music.core.artwork.ArtworkIdentity
+import com.nocturne.music.core.artwork.EXTRA_ORIGINAL_ARTWORK_URI
+import com.nocturne.music.core.artwork.SessionArtworkUris
 import com.nocturne.music.core.utils.ArtworkUtils
 import com.nocturne.music.core.utils.TrackNormalizer
 import com.nocturne.music.features.search.SearchRanking
@@ -29,12 +32,14 @@ import com.nocturne.music.core.data.local.UserPreferencesManager
 import com.nocturne.music.core.data.local.UserAccountManager
 import javax.inject.Inject
 import javax.inject.Singleton
+import dagger.hilt.android.qualifiers.ApplicationContext
 
 @Singleton
 open class MusicService @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val userPreferencesManager: UserPreferencesManager,
-    private val userAccountManager: UserAccountManager
+    private val userAccountManager: UserAccountManager,
+    @ApplicationContext private val appContext: Context,
 ) {
     private val publicClient = com.nocturne.music.core.network.NetworkModule.sharedClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -1208,13 +1213,23 @@ open class MusicService @Inject constructor(
         val finalArtist = TrackNormalizer.cleanArtistSubtitle(result.uploader).ifBlank { "Unknown" }
         val effectiveArtwork = localArtworkUri
             ?: ArtworkIdentity.sanitizeTrackArtworkUrl(result.thumbnailUrl, result.videoId).orEmpty()
+        if (effectiveArtwork.isNotBlank()) {
+            extras.putString(EXTRA_ORIGINAL_ARTWORK_URI, effectiveArtwork)
+        }
         val metadata = MediaMetadata.Builder()
             .setTitle(result.title)
             .setArtist(finalArtist)
             .apply {
                 result.albumName?.let { setAlbumTitle(it) }
                 if (effectiveArtwork.isNotBlank()) {
-                    setArtworkUri(Uri.parse(effectiveArtwork))
+                    // The MediaItem/MediaSession artwork URI is a signed content:// endpoint that
+                    // serves a full-bleed 512x512 square. External system widgets (Nothing Media
+                    // Player, lock screen, etc.) load that URI directly. Nocturne's own UI reads
+                    // EXTRA_ORIGINAL_ARTWORK_URI and keeps loading the original full-resolution URL.
+                    setArtworkUri(
+                        SessionArtworkUris.sessionUri(appContext, effectiveArtwork)
+                            ?: Uri.parse(effectiveArtwork)
+                    )
                 }
             }
             .setExtras(extras)

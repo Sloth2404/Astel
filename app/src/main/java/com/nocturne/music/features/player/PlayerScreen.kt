@@ -9,6 +9,7 @@ import com.nocturne.music.core.artwork.ArtworkKey
 import com.nocturne.music.core.artwork.ArtworkRepository
 import com.nocturne.music.core.artwork.ArtworkState
 import com.nocturne.music.core.artwork.albumArtworkQueryFor
+import com.nocturne.music.core.artwork.originalArtworkUriString
 import com.nocturne.music.core.artwork.resolveArtworkCrossfade
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1650,7 +1651,7 @@ fun PlayerScreen(
     val carouselQueue = remember(playbackState.queueItems) {
         playbackState.queueItems.mapIndexed { index, item ->
             ArtworkCarouselSlot(
-                artworkUri = item.mediaMetadata.artworkUri?.toString()?.takeIf { it.isNotBlank() },
+                artworkUri = item.mediaMetadata.originalArtworkUriString()?.takeIf { it.isNotBlank() },
                 title = item.mediaMetadata.title?.toString().orEmpty(),
                 trackId = item.mediaId.takeIf { it.isNotBlank() },
                 queueIndex = index,
@@ -1783,7 +1784,7 @@ fun PlayerScreen(
 
     val nextArtist = nextMediaItem?.mediaMetadata?.artist?.toString()
 
-    val nextArtworkUri = nextMediaItem?.mediaMetadata?.artworkUri?.toString()
+    val nextArtworkUri = nextMediaItem?.mediaMetadata?.originalArtworkUriString()
 
 
 
@@ -3716,7 +3717,7 @@ fun PlayerScreen(
             }
             val edgeLyrics = if (activeEdgeSlot == 0) mainContentState.slot0Lyrics else mainContentState.slot1Lyrics
             val edgePosFlow = if (activeEdgeSlot == 0) mainContentState.slot0PositionFlow else mainContentState.slot1PositionFlow
-            val fallbackArt = currentMediaItem?.mediaMetadata?.artworkUri?.toString()
+            val fallbackArt = currentMediaItem?.mediaMetadata?.originalArtworkUriString()
             val edgeTrackKey = if (mainContentState.xfadeState.isTransitioning) {
                 if (useIncomingEdgeSlot) {
                     mainContentState.xfadeState.incomingTrackIdSnapshot ?: playbackState.nowPlaying.mediaId ?: currentMediaItem?.mediaId
@@ -4352,7 +4353,7 @@ fun QueueTrackItem(
 
     val artist = mediaItem.mediaMetadata.artist?.toString() ?: "Unknown"
 
-    val artworkUri = mediaItem.mediaMetadata.artworkUri?.toString() ?: ""
+    val artworkUri = mediaItem.mediaMetadata.originalArtworkUriString() ?: ""
 
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -8135,7 +8136,7 @@ private fun PlayerAddToPlaylistDialog(
 
                         val trackArtist = currentMediaItem.mediaMetadata.artist?.toString() ?: "Unknown"
 
-                        val trackThumb = currentMediaItem.mediaMetadata.artworkUri?.toString() ?: ""
+                        val trackThumb = currentMediaItem.mediaMetadata.originalArtworkUriString() ?: ""
 
                         actionViewModel.addTrackToPlaylist(newPlaylistId, trackId, trackTitle, trackArtist, trackThumb)
 
@@ -8251,7 +8252,7 @@ private fun PlayerAddToPlaylistDialog(
 
                                                 val trackArtist = currentMediaItem.mediaMetadata.artist?.toString() ?: "Unknown"
 
-                                                val trackThumb = currentMediaItem.mediaMetadata.artworkUri?.toString() ?: ""
+                                                val trackThumb = currentMediaItem.mediaMetadata.originalArtworkUriString() ?: ""
 
                                                 actionViewModel.addTrackToPlaylist(playlist.id, trackId, trackTitle, trackArtist, trackThumb)
 
@@ -8540,7 +8541,7 @@ private fun PlayerMenuSheetDialog(
 
                         val trackArtist = currentMediaItem.mediaMetadata.artist?.toString() ?: "Unknown"
 
-                        val trackThumb = currentMediaItem.mediaMetadata.artworkUri?.toString() ?: ""
+                        val trackThumb = currentMediaItem.mediaMetadata.originalArtworkUriString() ?: ""
 
                         actionViewModel.startDownload(newPlaylistId, trackId, trackTitle, trackArtist, trackThumb)
                         onAlert("Downloading '$trackTitle'")
@@ -9245,7 +9246,7 @@ private fun PlayerMenuSheetDialog(
 
                                                 val trackArtist = currentMediaItem.mediaMetadata.artist?.toString() ?: "Unknown"
 
-                                                val trackThumb = currentMediaItem.mediaMetadata.artworkUri?.toString() ?: ""
+                                                val trackThumb = currentMediaItem.mediaMetadata.originalArtworkUriString() ?: ""
 
                                                 actionViewModel.startDownload(playlist.id, trackId, trackTitle, trackArtist, trackThumb)
                                                 onAlert("Downloading '$trackTitle'")
@@ -9853,7 +9854,7 @@ private fun PlayerMainContent(
                         lyricsStyle = lyricsStyle,
                         playbackState = playbackStateState.value,
                         onSeek = onSeek,
-                        artworkUri = playbackStateState.value.currentMediaItem?.mediaMetadata?.artworkUri?.toString(),
+                        artworkUri = playbackStateState.value.currentMediaItem?.mediaMetadata?.originalArtworkUriString(),
                         lyricsBlur = lyricsBlur,
                         isLyricsLoading = isLyricsLoading,
                         syncedLyrics = syncedLyrics,
@@ -10564,7 +10565,7 @@ private fun PlayerMainContent(
                                                         videoId = currentMediaItem?.mediaId ?: "",
                                                         title = currentTitle,
                                                         uploader = currentArtist,
-                                                        thumbnailUrl = currentMediaItem?.mediaMetadata?.artworkUri?.toString() ?: ""
+                                                        thumbnailUrl = currentMediaItem?.mediaMetadata?.originalArtworkUriString() ?: ""
                                                     ),
                                                     modifier = Modifier.size(44.dp),
                                                     iconSize = 23.dp,

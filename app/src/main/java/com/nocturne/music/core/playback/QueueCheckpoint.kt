@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import android.util.Log
 import androidx.media3.common.MediaItem
 import com.nocturne.music.core.data.repository.AudioStreamRepository
+import com.nocturne.music.core.artwork.originalArtworkUriString
 import com.nocturne.music.core.music.MusicService
 import com.nocturne.music.core.music.SearchResult
 import com.nocturne.music.core.music.isVideo
@@ -68,14 +69,18 @@ internal class QueueCheckpoint(private val context: Context) {
                         coroutineContext.ensureActive()
                         val meta = item.mediaMetadata
                         val entry = item.queueEntryId()
-                        val art = meta.artworkUri?.let { uri ->
-                            if (uri.scheme == "https" || uri.scheme == "http") {
-                                uri.buildUpon().clearQuery().fragment(null).build()
-                            } else uri
+                        val art = meta.originalArtworkUriString().orEmpty().let { raw ->
+                            if (raw.startsWith("http://", ignoreCase = true) ||
+                                raw.startsWith("https://", ignoreCase = true)
+                            ) {
+                                raw.substringBefore('?').substringBefore('#')
+                            } else {
+                                raw
+                            }
                         }
                         require(validId(item.mediaId))
                         SavedEntry(entry, item.mediaId, meta.title?.toString().orEmpty(),
-                            meta.artist?.toString().orEmpty(), art?.toString().orEmpty(), ranks[entry] ?: -1,
+                            meta.artist?.toString().orEmpty(), art, ranks[entry] ?: -1,
                             item.isVideo, meta.extras?.getBoolean("isDownloaded") == true,
                             meta.extras?.getBoolean("isUserQueued") == true, meta.albumTitle?.toString(),
                             meta.extras?.getString("recordingLanguage"),

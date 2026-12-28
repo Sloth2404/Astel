@@ -7,6 +7,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
+import com.nocturne.music.core.artwork.originalArtworkUriString
 import com.nocturne.music.core.data.local.DownloadEntity
 import com.nocturne.music.core.data.repository.AudioStreamRepository
 import com.nocturne.music.core.data.repository.DownloadRepository
@@ -70,7 +71,7 @@ class AutoPlaybackResolver @Inject constructor(
                 videoId = rawId,
                 title = item.mediaMetadata.title?.toString().orEmpty(),
                 uploader = item.mediaMetadata.artist?.toString().orEmpty(),
-                thumbnailUrl = unwrapAutoArtworkUri(item.mediaMetadata.artworkUri?.toString()),
+                thumbnailUrl = unwrapAutoArtworkUri(item.originalArtworkUriString()),
                 type = item.mediaMetadata.extras?.getString("type") ?: "song",
                 albumName = item.mediaMetadata.albumTitle?.toString(),
             )
@@ -292,7 +293,7 @@ class AutoPlaybackResolver @Inject constructor(
                 videoId = trackId,
                 title = item.mediaMetadata.title?.toString().orEmpty(),
                 uploader = item.mediaMetadata.artist?.toString().orEmpty(),
-                thumbnailUrl = unwrapAutoArtworkUri(item.mediaMetadata.artworkUri?.toString()),
+                thumbnailUrl = unwrapAutoArtworkUri(item.originalArtworkUriString()),
             )
             else -> return null
         }

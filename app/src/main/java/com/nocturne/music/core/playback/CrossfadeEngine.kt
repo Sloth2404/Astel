@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import com.nocturne.music.core.audio.TransitionFilterProcessor
 import com.nocturne.music.core.audio.TransitionFilters
+import com.nocturne.music.core.artwork.originalArtworkUriString
 import com.nocturne.music.core.data.local.UserPreferencesManager
 import com.nocturne.music.core.data.repository.AudioStreamRepository
 import com.nocturne.music.core.sources.QualityUpgrade
@@ -1095,8 +1096,8 @@ class CrossfadeEngine(
             val incomingTitle = incomingItem?.mediaMetadata?.title?.toString()
             val outgoingArtist = outgoingItem?.mediaMetadata?.artist?.toString()
             val incomingArtist = incomingItem?.mediaMetadata?.artist?.toString()
-            val outgoingArtworkUri = outgoingItem?.mediaMetadata?.artworkUri?.toString()
-            val incomingArtworkUri = incomingItem?.mediaMetadata?.artworkUri?.toString()
+            val outgoingArtworkUri = outgoingItem?.mediaMetadata?.originalArtworkUriString()
+            val incomingArtworkUri = incomingItem?.mediaMetadata?.originalArtworkUriString()
 
             val cueMs = if (isManualSkip) 0L else (plan?.incomingCueTimeMs ?: standbyPreparedCueMs)
             if (isManualSkip) {

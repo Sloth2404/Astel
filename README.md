@@ -9,7 +9,7 @@ Compose and AndroidX Media3. It combines an artwork-first editorial interface wi
 streaming, offline downloads, synchronized lyrics, a full queue/radio engine and background
 playback.
 
-Current release: **v1.8.40** (`versionCode 49`) · Package: `com.nocturne.music`
+Current release: **v1.8.41** (`versionCode 50`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 ## Screenshots
@@ -204,6 +204,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/NOW_PLAYING_REDESIGN_V1.8.38.md`](docs/NOW_PLAYING_REDESIGN_V1.8.38.md) — full-bleed Now Playing
 - [`docs/NOW_PLAYING_ICON_ONLY_V1.8.39.md`](docs/NOW_PLAYING_ICON_ONLY_V1.8.39.md) — icon-only controls
 - [`docs/WIDGET_ARTWORK_V1.8.40.md`](docs/WIDGET_ARTWORK_V1.8.40.md) — full-bleed widget and media-session artwork
+- [`docs/NOTHING_WIDGET_ARTWORK_V1.8.41.md`](docs/NOTHING_WIDGET_ARTWORK_V1.8.41.md) — Nothing OS media widget artwork URI fix
 
 ## License
 
