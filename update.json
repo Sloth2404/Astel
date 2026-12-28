@@ -1,0 +1,15 @@
+{
+  "versionCode": 48,
+  "versionName": "1.8.39",
+  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.39/Nocturne-v1.8.39-release.apk",
+  "size": "64.7 MB",
+  "releaseDate": "29 December 2026",
+  "bannerUrl": "",
+  "changelog": [
+    {
+      "title": "Icon-only Now Playing controls",
+      "description": "The six Now Playing controls (Previous, Play/Pause, Next, Lyrics, Add to Playlist and Queue) are now bare white icons with absolutely no circular backgrounds, borders, glass, shadows, elevation, ripples or active containers. Play/Pause remains larger than Previous and Next, and the bottom row stays evenly distributed. Invisible touch targets and every click/playback action are unchanged; artwork, gradient, metadata, progress bar, lyrics UI, animations and layout are untouched."
+    }
+  ],
+  "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."
+}

@@ -1,0 +1,213 @@
+# Nocturne
+
+<p align="center">
+  <img src="Preview/app-icon.png" width="112" alt="Nocturne app icon" />
+</p>
+
+**Nocturne** is an open-source, GPLv3-licensed Android music player built with Kotlin, Jetpack
+Compose and AndroidX Media3. It combines an artwork-first editorial interface with multi-source
+streaming, offline downloads, synchronized lyrics, a full queue/radio engine and background
+playback.
+
+Current release: **v1.8.39** (`versionCode 48`) · Package: `com.nocturne.music`
+Minimum Android: **7.0 (API 24)** · Target SDK: **35**
+
+## Screenshots
+
+| Listen Now | Now Playing |
+| --- | --- |
+| <img src="Preview/home.jpg" width="240" alt="Listen Now screen" /> | <img src="Preview/now-playing.jpg" width="240" alt="Now Playing screen" /> |
+| **New** | **Radio** |
+| <img src="Preview/new.jpg" width="240" alt="New / Browse screen" /> | <img src="Preview/radio.jpg" width="240" alt="Radio screen" /> |
+| **Library** | **Search** |
+| <img src="Preview/library.jpg" width="240" alt="Library screen" /> | <img src="Preview/search.jpg" width="240" alt="Search screen" /> |
+| **Paper light theme** | **Icon-only Now Playing controls** |
+| <img src="Preview/paper.jpg" width="240" alt="Paper light theme" /> | Six floating white controls over the full-bleed artwork gradient — no circular backgrounds. |
+
+## Project ownership & credits
+
+- **Owner and developer:** [Sloth2404](https://github.com/Sloth2404) ([@Sloth2404](https://github.com/Sloth2404)).
+- **Upstream GPLv3 attribution:** Nocturne is a modified version of the GPLv3-licensed
+  **Obsidian Music** project by [Varun7009](https://github.com/Varun7009) and contributors.
+  This attribution is retained to satisfy the GNU GPLv3 and does not imply that upstream
+  authors are current maintainers or contributors to Nocturne. See [`FORK_NOTICE.md`](FORK_NOTICE.md).
+- **Third-party components:** Libraries, native codecs, fonts and design references keep their
+  required notices in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and under
+  [`licenses/`](licenses).
+- **License:** GNU General Public License v3.0 — see [`LICENSE`](LICENSE).
+
+Nocturne is not affiliated with or endorsed by YouTube, Google, Spotify, JioSaavn, Apple,
+Monochrome, or the upstream authors. All third-party trademarks belong to their respective owners.
+
+## Features
+
+### Editorial interface
+
+- **Listen Now:** large-title editorial feed with category pills, a two-column Recently Played
+  grid, wide hero cards, horizontal artwork shelves, offline downloads, pull-to-refresh and
+  long-press quick actions.
+- **New / Browse:** data-driven discovery built from real catalog moods and genres with a
+  featured hero and two-column artwork cards.
+- **Radio:** starts endless song radio from real listening-history seeds and surfaces catalog
+  radio/mix shelves, with an explicit empty state when the provider has none.
+- **Library:** real Playlists, Artists, Albums and Songs collections; Recently Added;
+  playlist creation/editing/import; downloaded folders; local music; sort, history and local
+  folder import. Tap-to-play and Play All/Shuffle use the shared playback controller.
+- **Search:** rounded search field, voice search, recent-search chips, browse categories,
+  debounced typeahead and grouped results (Top Result, Songs, Artists, Albums, Videos,
+  Playlists) with filter chips and paging.
+- **Themes:** **AMOLED** pure black (default), **Original** dark charcoal, and **Paper** light
+  editorial surfaces with automatic system-bar icon contrast. Settings → Appearance → Theme.
+
+### Now Playing
+
+- **Full-bleed artwork stage:** the validated square cover fills the portrait width from the
+  very top edge, centre-cropped without stretching, and dissolves into a gradient derived from
+  the current artwork palette.
+- **Crisp metadata:** title, artist, favourite and a three-dot Options trigger aligned on the
+  right over the lower artwork/gradient.
+- **Minimal controls:** thin seek bar with elapsed/remaining time, centred Previous / larger
+  Play-Pause / Next, and only Lyrics, Add to Playlist and Queue at the bottom.
+- **Icon-only controls:** all six controls are clean white icons with no circular backgrounds,
+  glass, borders, shadows or ripples, while keeping large invisible touch targets.
+- **Options sheet:** Shuffle, Repeat/Repeat One, Sleep Timer, Download to Folder, Upgrade
+  Quality and Original Audio.
+- **Gestures:** swipe artwork for next/previous, double-tap left/right for ±10 s seek,
+  drag down to collapse to the mini-player. The mini-player morph, queue sheet, add-to-playlist
+  sheet and drawing/panel animations remain connected to the single playback state.
+- **No volume slider:** volume uses the device's hardware keys and system panel.
+
+### Playback, streaming & library
+
+- **Playback engine:** AndroidX Media3 / ExoPlayer, `MediaSessionService`,
+  `PlaybackController`, queue sessions, continuous radio/AutoPlay, shuffle/repeat, crossfade /
+  AutoMix, gapless support, audio focus, headset/Bluetooth controls and sleep timer.
+- **Sources:** YouTube Music through PipePipe/BravePipe/NewPipe extractors, JioSaavn, Monochrome
+  native lossless, Spotify Canvas metadata and configurable add-on sources. Source adapters,
+  authentication/token refresh, retries, headers/cookies and stream fallbacks are preserved
+  behind the playback/repository layers.
+- **Quality & DSP:** streaming quality selection, Native Lossless session verification, native
+  FLAC decoding (`libnocturne_flac.so`), audio pipeline upgrade, equalizer and DSP controls.
+- **Downloads & offline:** background download manager, download folders, local metadata/tag
+  embedding, offline playback, local folder scanning/import and data export/import.
+- **Artwork:** validated square album-cover resolution across provider, YouTube Music square
+  thumbnails and strict iTunes catalog matches, with disk/memory caching, prefetch, neutral
+  placeholders and retained-cover crossfades; raw video thumbnails and unrelated imagery are
+  rejected.
+- **Lyrics:** multiple synced/plain providers (LRCLIB, BetterLyrics, BiniLyrics, PaxSenix,
+  Genius, KuGou, LrcRed, LyricsPlus, Megalobiz, Musixmatch, YouTube lyrics, Apple Music TTML)
+  with Dynamic, Timeline, Kinetic, Classic and Nocturne styles, word-level sync where
+  available, translations and provider selection.
+- **System integration:** media notification, lock-screen controls, home-screen widgets,
+  Android Auto browse tree, handset/Bluetooth media buttons and in-app GitHub release updates
+  with APK/SHA-256 verification.
+
+## Project structure
+
+```text
+app/
+  src/main/java/com/nocturne/music/
+    MainActivity.kt                 Single-activity Compose host, navigation shell, player overlay
+    core/
+      playback/                     PlaybackController, QueueManager, MediaSessionService, crossfade
+      music/                        MusicService catalog/search/stream resolver facade
+      sources/                      YouTube, JioSaavn, Monochrome, add-on and remote stream sources
+      artwork/                      AlbumArtworkRepository + strict artwork validation policy
+      audio/                        AudioTrack sink, DSP, native FLAC bridge
+      data/                         Room database, repositories, Canvas/lyrics/settings/history
+      components/                   Shared UI including editorial design system
+      download/ notifications/ settings/ shows/ updater/ utils/
+    features/
+      home/                         Listen Now + Radio (HomeViewModel, RadioScreen, ListenNowScreen)
+      search/                       New/Browse + Search (EditorialBrowseScreen, EditorialSearchScreen)
+      library/                      Library, Liked Songs, Playlists, dialog host
+      album/ artist/ category/      Detail destinations
+      player/                       PlayerScreen, Now Playing, lyrics, queue, fluid animation
+      profile/ auth/ equalizer/ history/ widget/ ...
+    theme/                          Palette, typography, motion, AMOLED/Original/Paper themes
+  src/main/cpp/                     CMake + libFLAC JNI sources
+  src/main/res/                     Drawables, fonts, raw assets, widgets, XML resources
+  src/test/                         JVM unit tests
+  src/androidTest/                  Instrumented Compose tests
+docs/                               Design and implementation notes for recent releases
+gradle/                             Version catalog and Gradle wrapper
+licenses/                           Bundled font license texts
+Preview/                            Current app screenshots
+```
+
+## Build
+
+### Requirements
+
+- **JDK 17** (Eclipse Temurin 17 recommended)
+- **Android SDK** with platform 36 and build-tools 35
+- **Android NDK** `27.0.12077973` and **CMake** `3.22.1` (native FLAC library)
+- Windows, macOS or Linux
+
+Set the Android SDK location in `local.properties` (ignored by Git):
+
+```properties
+sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
+```
+
+### Commands
+
+```bash
+# Unit tests
+./gradlew testDebugUnitTest
+
+# Debug APK
+./gradlew assembleDebug
+
+# Release APK (requires local release signing configuration)
+./gradlew assembleRelease
+```
+
+On Windows PowerShell use `.\gradlew.bat` instead of `./gradlew`.
+
+Outputs are written under `app/build/outputs/apk/debug/` and
+`app/build/outputs/apk/release/`.
+
+### Release signing
+
+Release signing is intentionally **not** committed. To build a signed release, place your
+keystore and a `keystore.properties` file in the project root (both are ignored by Git):
+
+```properties
+storeFile=keystore/nocturne-release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+A template is available at [`keystore.properties.example`](keystore.properties.example). The
+release build uses the configured keystore if present and falls back to the debug signing
+configuration otherwise. For an in-place update over an installed Nocturne release, keep the
+existing keystore and `applicationId` (`com.nocturne.music`) unchanged.
+
+The `dist/` folder, APKs/AABs, keystores, `keystore.properties`, `local.properties`, build
+outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
+
+## Security & contributing
+
+- Security reports: see [`SECURITY.md`](SECURITY.md). Please report vulnerabilities privately
+  through GitHub Security Advisories instead of public issues.
+- Contributions: see [`CONTRIBUTING.md`](CONTRIBUTING.md) and
+  [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+- Maintainer: [`MAINTAINERS.md`](MAINTAINERS.md).
+
+## Documentation
+
+- [`FORK_NOTICE.md`](FORK_NOTICE.md) — GPLv3 modification notice and upstream attribution
+- [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) — third-party components and licenses
+- [`docs/EDITORIAL_REDESIGN_V1.8.37.md`](docs/EDITORIAL_REDESIGN_V1.8.37.md) — editorial shell redesign
+- [`docs/NOW_PLAYING_REDESIGN_V1.8.38.md`](docs/NOW_PLAYING_REDESIGN_V1.8.38.md) — full-bleed Now Playing
+- [`docs/NOW_PLAYING_ICON_ONLY_V1.8.39.md`](docs/NOW_PLAYING_ICON_ONLY_V1.8.39.md) — icon-only controls
+
+## License
+
+Nocturne is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version** (GPLv3). See [`LICENSE`](LICENSE) for the
+full license text. Required upstream and third-party notices are preserved in
+[`FORK_NOTICE.md`](FORK_NOTICE.md) and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

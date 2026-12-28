@@ -1,0 +1,34 @@
+﻿package com.nocturne.music.core.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SearchHistoryDao {
+    @Query("SELECT * FROM search_history ORDER BY timestampMs DESC LIMIT :limit")
+    fun getSearchHistory(limit: Int = 20): Flow<List<SearchHistoryEntity>>
+
+    @Query("SELECT * FROM search_history ORDER BY timestampMs DESC")
+    suspend fun getAllSearchHistory(): List<SearchHistoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SearchHistoryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdate(entity: SearchHistoryEntity)
+
+    @Query("DELETE FROM search_history WHERE videoId = :videoId")
+    suspend fun deleteTrack(videoId: String)
+
+    @Query("UPDATE search_history SET uploader = :artist WHERE videoId = :videoId AND LOWER(TRIM(COALESCE(uploader,''))) = LOWER(TRIM(:oldArtist))")
+    suspend fun repairArtist(videoId: String, oldArtist: String, artist: String)
+
+    @Query("SELECT videoId, title, uploader AS artist FROM search_history WHERE LENGTH(TRIM(COALESCE(uploader,''))) = 0 OR LOWER(TRIM(COALESCE(uploader,''))) IN ('unknown','unknown artist','no artist','local music','youtube','song title','song','video','artist') OR LENGTH(TRIM(COALESCE(uploader,''))) <= 4 ORDER BY timestampMs DESC LIMIT :limit")
+    suspend fun getWeakArtistCandidates(limit: Int): List<WeakArtistRow>
+
+    @Query("DELETE FROM search_history")
+    suspend fun clearHistory()
+}

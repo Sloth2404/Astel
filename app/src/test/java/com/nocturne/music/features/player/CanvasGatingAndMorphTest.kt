@@ -1,0 +1,125 @@
+package com.nocturne.music.features.player
+
+import com.nocturne.music.core.data.repository.SpotifyRepository
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CanvasGatingAndMorphTest {
+    @Test
+    fun lyricsNeverOverrideTheMasterArtworkSwitch() {
+        for (lyrics in listOf(true, false)) {
+            assertFalse(allowAnimatedArtwork(false, true, lyrics))
+            assertFalse(allowAnimatedArtwork(false, false, lyrics))
+            assertEquals(lyrics, allowAnimatedArtwork(true, true, lyrics))
+            assertTrue(allowAnimatedArtwork(true, false, lyrics))
+        }
+    }
+
+
+    @Test
+    fun shouldLoadSpotifyCanvas_blocksWheneverPrioritizeOrShowCanvasIsOff() {
+        assertFalse(
+            SpotifyRepository.shouldLoadSpotifyCanvas(
+                showCanvas = true,
+                prioritizeSpotifyCanvas = false,
+                spdcToken = "valid_spdc_token",
+                canvasOverCellular = true,
+                meteredConnection = false
+            )
+        )
+        assertFalse(
+            SpotifyRepository.shouldLoadSpotifyCanvas(
+                showCanvas = false,
+                prioritizeSpotifyCanvas = true,
+                spdcToken = "valid_spdc_token",
+                canvasOverCellular = true,
+                meteredConnection = false
+            )
+        )
+        assertFalse(
+            SpotifyRepository.shouldLoadSpotifyCanvas(
+                showCanvas = true,
+                prioritizeSpotifyCanvas = true,
+                spdcToken = "",
+                canvasOverCellular = true,
+                meteredConnection = false
+            )
+        )
+        assertTrue(
+            SpotifyRepository.shouldLoadSpotifyCanvas(
+                showCanvas = true,
+                prioritizeSpotifyCanvas = true,
+                spdcToken = "valid_spdc_token",
+                canvasOverCellular = false,
+                meteredConnection = false
+            )
+        )
+    }
+
+    @Test
+    fun filterEffectiveCanvasUrl_acceptsOnlySpotifyCanvasWhenShowAndPrioritizeAreOn() {
+        val spotifyUrl = "https://canvaz.scdn.co/upload/artist/sample.cnvs.mp4"
+        val motionLoopUrl = "https://mvod.itunes.apple.com/itunes-assets/Video126/sample.m3u8"
+
+        assertNull(
+            SpotifyRepository.filterEffectiveCanvasUrl(
+                url = spotifyUrl,
+                showCanvas = true,
+                prioritizeSpotifyCanvas = false
+            )
+        )
+        assertNull(
+            SpotifyRepository.filterEffectiveCanvasUrl(
+                url = motionLoopUrl,
+                showCanvas = true,
+                prioritizeSpotifyCanvas = false
+            )
+        )
+        assertNull(
+            SpotifyRepository.filterEffectiveCanvasUrl(
+                url = motionLoopUrl,
+                showCanvas = true,
+                prioritizeSpotifyCanvas = true
+            )
+        )
+        assertEquals(
+            spotifyUrl,
+            SpotifyRepository.filterEffectiveCanvasUrl(
+                url = spotifyUrl,
+                showCanvas = true,
+                prioritizeSpotifyCanvas = true
+            )
+        )
+        assertNull(
+            SpotifyRepository.filterEffectiveCanvasUrl(
+                url = spotifyUrl,
+                showCanvas = false,
+                prioritizeSpotifyCanvas = true
+            )
+        )
+    }
+
+    @Test
+    fun externalCircuitCooldownsEngageOnRepeatedFailuresAndResetOnSuccess() {
+        val t0 = 500_000L
+
+        com.nocturne.music.core.sources.jiosaavn.JioSaavnService.recordSuccess()
+        assertFalse(com.nocturne.music.core.sources.jiosaavn.JioSaavnService.isCoolingDown(t0))
+        repeat(2) { com.nocturne.music.core.sources.jiosaavn.JioSaavnService.recordFailure(t0) }
+        assertFalse(com.nocturne.music.core.sources.jiosaavn.JioSaavnService.isCoolingDown(t0 + 1L))
+        com.nocturne.music.core.sources.jiosaavn.JioSaavnService.recordFailure(t0)
+        assertTrue(com.nocturne.music.core.sources.jiosaavn.JioSaavnService.isCoolingDown(t0 + 10_000L))
+        assertFalse(com.nocturne.music.core.sources.jiosaavn.JioSaavnService.isCoolingDown(t0 + 46_000L))
+        com.nocturne.music.core.sources.jiosaavn.JioSaavnService.recordSuccess()
+
+        com.nocturne.music.core.data.canvas.SpotifyCanvas.recordNetworkSuccess()
+        assertFalse(com.nocturne.music.core.data.canvas.SpotifyCanvas.isNetworkCoolingDown(t0))
+        com.nocturne.music.core.data.canvas.SpotifyCanvas.recordNetworkFailure(isOfflineOrDns = true, nowMs = t0)
+        assertTrue(com.nocturne.music.core.data.canvas.SpotifyCanvas.isNetworkCoolingDown(t0 + 10_000L))
+        assertFalse(com.nocturne.music.core.data.canvas.SpotifyCanvas.isNetworkCoolingDown(t0 + 31_000L))
+        com.nocturne.music.core.data.canvas.SpotifyCanvas.recordNetworkSuccess()
+    }
+}

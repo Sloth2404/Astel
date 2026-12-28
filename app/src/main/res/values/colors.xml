@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Adaptive icon background — pure black AMOLED to match the app theme -->
+    <color name="ic_launcher_background">#000000</color>
+    <!-- Splash/window background — pure black AMOLED, prevents white flash before Compose renders -->
+    <color name="splash_background">#000000</color>
+</resources>
