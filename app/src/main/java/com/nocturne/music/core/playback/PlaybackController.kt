@@ -1085,6 +1085,7 @@ class PlaybackController @Inject constructor(
 
                 val query = if (cleanArtist.isNotBlank() &&
                     !cleanArtist.equals("Unknown", ignoreCase = true) &&
+                    !cleanArtist.equals("Astel Music", ignoreCase = true) &&
                     !cleanArtist.equals("Nocturne Music", ignoreCase = true) &&
                     !cleanArtist.equals("Artist", ignoreCase = true)) {
                     "$cleanTitle $cleanArtist"

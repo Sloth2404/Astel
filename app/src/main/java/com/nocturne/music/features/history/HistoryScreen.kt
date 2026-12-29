@@ -534,7 +534,7 @@ fun HistoryScreen(
                                                         label = "Minutes Listened",
                                                         value = minutesText,
                                                         detail = if (historyItems.isNotEmpty()) "${historyItems.size} total plays • Tap for details" else "No listening activity yet",
-                                                        holder = "NOCTURNE LISTENER",
+                                                        holder = "ASTEL LISTENER",
                                                         icon = Icons.Rounded.Schedule,
                                                         gradientColors = listOf(
                                                             Color(0xFFFFD194),
@@ -552,7 +552,7 @@ fun HistoryScreen(
                                                         label = "Top Song",
                                                         value = stats.topSong?.title ?: "No plays yet",
                                                         detail = if (stats.topSong != null) "${stats.topSong?.uploader} • Tap for chart" else "Listen to tracks",
-                                                        holder = stats.topSong?.uploader?.ifBlank { "FEATURED TRACK" } ?: "NOCTURNE LISTENER",
+                                                        holder = stats.topSong?.uploader?.ifBlank { "FEATURED TRACK" } ?: "ASTEL LISTENER",
                                                         icon = Icons.Rounded.MusicNote,
                                                         gradientColors = listOf(
                                                             Color(0xFF89F7FE),
@@ -573,7 +573,7 @@ fun HistoryScreen(
                                                         label = "Top Artist",
                                                         value = stats.topArtist ?: "No artist yet",
                                                         detail = if (stats.topArtist != null) "${stats.topArtistPlays} library plays • Tap for artists" else "Play tracks to build stats",
-                                                        holder = stats.topArtist?.ifBlank { "ARTIST PROFILE" } ?: "NOCTURNE LISTENER",
+                                                        holder = stats.topArtist?.ifBlank { "ARTIST PROFILE" } ?: "ASTEL LISTENER",
                                                         icon = Icons.Rounded.Person,
                                                         gradientColors = listOf(
                                                             Color(0xFFFF9A9E),
@@ -594,7 +594,7 @@ fun HistoryScreen(
                                                         label = "Top Album",
                                                         value = stats.topAlbum ?: "No album yet",
                                                         detail = if (stats.topAlbumArtist != null) "${stats.topAlbumArtist} • Tap for albums" else "Featured Collection",
-                                                        holder = stats.topAlbumArtist?.ifBlank { "COLLECTION" } ?: "NOCTURNE LISTENER",
+                                                        holder = stats.topAlbumArtist?.ifBlank { "COLLECTION" } ?: "ASTEL LISTENER",
                                                         icon = Icons.Rounded.Album,
                                                         gradientColors = listOf(
                                                             Color(0xFFB19FFF),
@@ -1536,7 +1536,7 @@ private fun ListeningExperienceCreditCard(
     label: String,
     value: String,
     detail: String?,
-    holder: String = "NOCTURNE LISTENER",
+    holder: String = "ASTEL LISTENER",
     icon: ImageVector,
     gradientColors: List<Color>,
     offsetFraction: Float,

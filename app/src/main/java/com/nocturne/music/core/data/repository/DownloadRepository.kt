@@ -373,9 +373,11 @@ class DownloadRepository @Inject constructor(
         deleteOwnedCover(context.filesDir, folderId, playlist.customCoverUri)
         dm.invalidateSafFolderCache(cleanPlaylistName)
         // Only remove empty directories. A similarly named file could be the user's original.
-        File(context.filesDir, "Nocturne Music/$cleanPlaylistName").takeIf { it.isDirectory }?.delete()
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "Nocturne Music/$cleanPlaylistName").takeIf { it.isDirectory }?.delete()
+        val publicMusicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        listOf(DownloadManager.DOWNLOAD_ROOT_FOLDER, DownloadManager.LEGACY_DOWNLOAD_ROOT_FOLDER).forEach { root ->
+            File(context.filesDir, "$root/$cleanPlaylistName").takeIf { it.isDirectory }?.delete()
+            File(publicMusicDir, "$root/$cleanPlaylistName").takeIf { it.isDirectory }?.delete()
+        }
     }
 
     /**
@@ -395,10 +397,13 @@ class DownloadRepository @Inject constructor(
         if (!customTreeUriStr.isNullOrBlank()) {
             runCatching {
                 val rootDoc = DocumentFile.fromTreeUri(context, Uri.parse(customTreeUriStr))
-                val nocturneDir = rootDoc?.findFile("Nocturne Music")
-                val oldSafDir = nocturneDir?.findFile(oldClean)
-                if (oldSafDir != null && oldSafDir.exists() && nocturneDir.findFile(newClean) == null) {
-                    if (oldSafDir.renameTo(newClean)) {
+                // Understand both the current root and the legacy pre-rebrand root so folders
+                // downloaded before the rename keep working when renamed.
+                val rootDirs = listOf(DownloadManager.DOWNLOAD_ROOT_FOLDER, DownloadManager.LEGACY_DOWNLOAD_ROOT_FOLDER)
+                    .mapNotNull { rootName -> rootDoc?.findFile(rootName)?.takeIf { it.isDirectory } }
+                for (appDir in rootDirs) {
+                    val oldSafDir = appDir.findFile(oldClean)?.takeIf { it.isDirectory } ?: continue
+                    if (appDir.findFile(newClean) == null && oldSafDir.renameTo(newClean)) {
                         oldSafDir.listFiles().forEach { f ->
                             val name = f.name
                             if (!name.isNullOrBlank()) newSafFilesByName[name] = f.uri.toString()
@@ -410,10 +415,14 @@ class DownloadRepository @Inject constructor(
             }
         }
 
-        val internalOldDir = File(context.filesDir, "Nocturne Music/$oldClean")
-        val internalNewDir = File(context.filesDir, "Nocturne Music/$newClean")
-        if (internalOldDir.exists() && !internalNewDir.exists()) {
-            internalOldDir.renameTo(internalNewDir)
+        val internalMoves = listOf(DownloadManager.DOWNLOAD_ROOT_FOLDER, DownloadManager.LEGACY_DOWNLOAD_ROOT_FOLDER)
+            .map { root ->
+                File(context.filesDir, "$root/$oldClean") to File(context.filesDir, "$root/$newClean")
+            }
+            .filter { (oldDir, newDir) -> oldDir.exists() && !newDir.exists() }
+        internalMoves.forEach { (oldDir, newDir) ->
+            newDir.parentFile?.mkdirs()
+            oldDir.renameTo(newDir)
         }
 
         for (track in tracks) {
@@ -422,7 +431,10 @@ class DownloadRepository @Inject constructor(
             val updatedPath = if (currentPath.startsWith("content://media/") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 runCatching {
                     val values = android.content.ContentValues().apply {
-                        put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/Nocturne Music/$newClean/")
+                        put(
+                            android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                            "${Environment.DIRECTORY_MUSIC}/${DownloadManager.DOWNLOAD_ROOT_FOLDER}/$newClean/"
+                        )
                     }
                     context.contentResolver.update(Uri.parse(currentPath), values, null, null)
                 }
@@ -434,12 +446,19 @@ class DownloadRepository @Inject constructor(
                 }.getOrNull()
                 fileName?.let { newSafFilesByName[it] }
             } else {
-                val oldPrefix = internalOldDir.absolutePath
                 val raw = currentPath.removePrefix("file://")
-                if (raw.startsWith(oldPrefix)) {
-                    val candidate = internalNewDir.absolutePath + raw.removePrefix(oldPrefix)
-                    if (File(candidate).exists()) candidate else null
-                } else null
+                var movedPath: String? = null
+                for ((oldDir, newDir) in internalMoves) {
+                    val oldPrefix = oldDir.absolutePath
+                    if (raw.startsWith(oldPrefix)) {
+                        val candidate = newDir.absolutePath + raw.removePrefix(oldPrefix)
+                        if (File(candidate).exists()) {
+                            movedPath = candidate
+                            break
+                        }
+                    }
+                }
+                movedPath
             }
             if (updatedPath != null && updatedPath != currentPath) {
                 markCompleted(dl.videoId, updatedPath, dl.localArtworkPath)

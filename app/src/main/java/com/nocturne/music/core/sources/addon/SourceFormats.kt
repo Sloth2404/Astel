@@ -178,7 +178,7 @@ object SourceFormats {
 
             if (manifest.resources.isNotEmpty() && !manifest.isPlayable) {
                 val declared = manifest.resources.joinToString(", ")
-                return DetectedFormat.Unsupported("Addon declares [$declared] — Nocturne requires search capability")
+                return DetectedFormat.Unsupported("Addon declares [$declared] — Astel requires search capability")
             }
             return DetectedFormat.Addon(manifest, baseUrl)
         }

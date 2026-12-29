@@ -370,7 +370,7 @@ class UpdateManager @Inject constructor(
                         return@withContext
                     }
                     if (!isValidUpdateApk(stage, updateInfo)) {
-                        _updateState.value = UpdateState.Error("Downloaded file is not a valid Nocturne update")
+                        _updateState.value = UpdateState.Error("Downloaded file is not a valid Astel update")
                         return@withContext
                     }
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -512,7 +512,7 @@ class UpdateManager @Inject constructor(
                 "App Updates",
                 android.app.NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifications when a new Nocturne release is available"
+                description = "Notifications when a new Astel release is available"
             }
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
             nm?.createNotificationChannel(channel)
@@ -529,7 +529,7 @@ class UpdateManager @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val bodyText = "Nocturne V${updateInfo.versionName} is ready to install. Tap to update."
+        val bodyText = "Astel V${updateInfo.versionName} is ready to install. Tap to update."
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Update Available")

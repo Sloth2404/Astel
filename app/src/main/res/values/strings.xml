@@ -1,8 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Nocturne</string>
-    <string name="widget_name_mini">Now playing 2×2</string>
-    <string name="widget_name_strip">Now playing 4×1</string>
-    <string name="widget_name_classic">Now playing 4×2</string>
-    <string name="widget_name_vertical">Now playing 2×4</string>
-    <string name="widget_name_deluxe">Now playing 4×4</string>
+    <string name="app_name">Astel</string>
+    <string name="widget_name_mini">Now playing 2A-2</string>
+    <string name="widget_name_strip">Now playing 4A-1</string>
+    <string name="widget_name_classic">Now playing 4A-2</string>
+    <string name="widget_name_vertical">Now playing 2A-4</string>
+    <string name="widget_name_deluxe">Now playing 4A-4</string>
 </resources>

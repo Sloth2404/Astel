@@ -148,7 +148,7 @@ fun RadioScreen(
                 ) {
                     Text("Radio", style = EditorialType.pageTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "Pick a seed. Nocturne keeps the music going.",
+                        "Pick a seed. Astel keeps the music going.",
                         style = EditorialType.cardSubtitle,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

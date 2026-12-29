@@ -281,7 +281,7 @@ object AppDiagnosticManager {
         val reportId = UUID.randomUUID().toString()
 
         sb.appendLine("================================================================================")
-        sb.appendLine("                 NOCTURNE ADVANCED DIAGNOSTIC & CRASH REPORT                   ")
+        sb.appendLine("                 ASTEL ADVANCED DIAGNOSTIC & CRASH REPORT                   ")
         sb.appendLine("================================================================================")
         sb.appendLine("Report ID: $reportId")
         sb.appendLine("Generated: ${sdf.format(Date(now))}")
@@ -512,7 +512,7 @@ object AppDiagnosticManager {
         }
         sb.appendLine()
         sb.appendLine("================================================================================")
-        sb.appendLine("                       END OF NOCTURNE DIAGNOSTIC REPORT                       ")
+        sb.appendLine("                       END OF ASTEL DIAGNOSTIC REPORT                       ")
         sb.appendLine("================================================================================")
 
         val reportFile = File(context.cacheDir, "nocturne_diagnostic_report.txt")
@@ -522,12 +522,12 @@ object AppDiagnosticManager {
 
     /**
      * Generates a fresh diagnostic report and saves it directly into the device's Downloads folder.
-     * Returns a user-readable destination label (e.g. "Downloads/Nocturne_Logs_20261217_112000.txt").
+     * Returns a user-readable destination label (e.g. "Downloads/Astel_Logs_20261217_112000.txt").
      */
     fun saveDiagnosticReportToDownloads(context: Context): String {
         val tempFile = generateDiagnosticReport(context)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val displayName = "Nocturne_Logs_$stamp.txt"
+        val displayName = "Astel_Logs_$stamp.txt"
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val resolver = context.contentResolver

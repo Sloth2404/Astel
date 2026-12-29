@@ -243,7 +243,7 @@ fun CheckUpdateScreen(
             val sizeDisplay = displayedInfo?.size ?: "48.2 MB"
             val dateDisplay = displayedInfo?.releaseDate ?: currentDateStr
 
-            InfoBullet(label = "Nocturne version", value = versionDisplay)
+            InfoBullet(label = "Astel version", value = versionDisplay)
             if (displayedInfo == null || remoteBuildCode != null) {
                 InfoBullet(label = "Build code", value = remoteBuildCode?.toString() ?: "$currentVersionCode")
             }
@@ -386,7 +386,7 @@ fun CheckUpdateScreen(
                         val sizeDisplay = displayedInfo?.size ?: "48.2 MB"
                         val dateDisplay = displayedInfo?.releaseDate ?: currentDateStr
 
-                        InfoBullet(label = "Nocturne version", value = versionDisplay)
+                        InfoBullet(label = "Astel version", value = versionDisplay)
                         if (displayedInfo == null || remoteBuildCode != null) {
                             InfoBullet(label = "Build code", value = remoteBuildCode?.toString() ?: "$currentVersionCode")
                         }
@@ -549,7 +549,7 @@ fun FormattedChangelog(
         }
 
         val footerNotes = updateInfo?.additionalNotes
-            ?: "To get the best from Nocturne, please keep your device up to date and regularly check for software updates."
+            ?: "To get the best from Astel, please keep your device up to date and regularly check for software updates."
 
         Spacer(modifier = Modifier.height(4.dp))
         Text(

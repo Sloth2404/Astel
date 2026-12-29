@@ -30,7 +30,7 @@ class AppDataBackupManager @Inject constructor(
             val root = JSONObject().apply {
                 put("version", 1)
                 put("exportedAt", System.currentTimeMillis())
-                put("appName", "Nocturne")
+                put("appName", "Astel")
 
                 // History
                 val historyArray = JSONArray()

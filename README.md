@@ -1,18 +1,28 @@
-# Nocturne
+# Astel
 
 <p align="center">
-  <img src="Preview/app-icon.png" width="112" alt="Nocturne app icon" />
+  <img src="Preview/app-icon.png" width="112" alt="Astel app icon" />
 </p>
 
-**Nocturne** is an open-source, GPLv3-licensed Android music player built with Kotlin, Jetpack
-Compose and AndroidX Media3. It combines an artwork-first editorial interface with multi-source
-streaming, offline downloads, synchronized lyrics, a full queue/radio engine and background
-playback.
+**Astel** (formerly Nocturne) is an open-source, GPLv3-licensed Android music player built with
+Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editorial interface with
+multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
+background playback.
 
-Current release: **v1.8.45** (`versionCode 54`) · Package: `com.nocturne.music`
+Current release: **v1.8.46** (`versionCode 55`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
+> **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
+> splash screen, About/banner artwork and all user-facing branding now use the Astel name and
+> shooting-star identity. The application ID / namespace (`com.nocturne.music`), signing key,
+> OAuth redirect scheme, database/preference names, legacy download folder and repository slug
+> are deliberately unchanged so existing installations update in place and keep their settings,
+> downloads, playback state and in-app updates.
+
 ## Screenshots
+
+The screenshots below show the current Astel interface. (`Preview/` images are refreshed with
+each major visual release; earlier release notes in `docs/` remain historical records.)
 
 | Listen Now | Now Playing |
 | --- | --- |
@@ -33,7 +43,7 @@ Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 - **License:** GNU General Public License v3.0 — see [`LICENSE`](LICENSE) and
   [`FORK_NOTICE.md`](FORK_NOTICE.md).
 
-Nocturne is not affiliated with or endorsed by YouTube, Google, Spotify, JioSaavn, Apple, or
+Astel is not affiliated with or endorsed by YouTube, Google, Spotify, JioSaavn, Apple, or
 Monochrome. All third-party trademarks belong to their respective owners.
 
 ## Features
@@ -95,7 +105,7 @@ Monochrome. All third-party trademarks belong to their respective owners.
   rejected.
 - **Lyrics:** multiple synced/plain providers (LRCLIB, BetterLyrics, BiniLyrics, PaxSenix,
   Genius, KuGou, LrcRed, LyricsPlus, Megalobiz, Musixmatch, YouTube lyrics, Apple Music TTML)
-  with Dynamic, Timeline, Kinetic, Classic and Nocturne styles, word-level sync where
+  with Dynamic, Timeline, Kinetic, Classic and Astel styles, word-level sync where
   available, translations and provider selection.
 - **System integration:** media notification, lock-screen controls, home-screen widgets,
   Android Auto browse tree, handset/Bluetooth media buttons and in-app GitHub release updates
@@ -173,7 +183,7 @@ Release signing is intentionally **not** committed. To build a signed release, p
 keystore and a `keystore.properties` file in the project root (both are ignored by Git):
 
 ```properties
-storeFile=keystore/nocturne-release.jks
+storeFile=keystore/astel-release.jks
 storePassword=...
 keyAlias=...
 keyPassword=...
@@ -181,8 +191,9 @@ keyPassword=...
 
 A template is available at [`keystore.properties.example`](keystore.properties.example). The
 release build uses the configured keystore if present and falls back to the debug signing
-configuration otherwise. For an in-place update over an installed Nocturne release, keep the
-existing keystore and `applicationId` (`com.nocturne.music`) unchanged.
+configuration otherwise. For an in-place update over an installed Astel release (including
+builds installed before the rebrand as Nocturne), keep the existing keystore and `applicationId`
+(`com.nocturne.music`) unchanged.
 
 The `dist/` folder, APKs/AABs, keystores, `keystore.properties`, `local.properties`, build
 outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
@@ -208,10 +219,11 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/INSTANT_CURRENT_ARTWORK_V1.8.43.md`](docs/INSTANT_CURRENT_ARTWORK_V1.8.43.md) — immediate per-track artwork and no previous-cover leakage
 - [`docs/ARTIST_BLUR_SCROLL_V1.8.44.md`](docs/ARTIST_BLUR_SCROLL_V1.8.44.md) — scroll-driven artist hero blur transition
 - [`docs/HOME_EDITORIAL_V1.8.45.md`](docs/HOME_EDITORIAL_V1.8.45.md) — editorial Listen Now (Home) redesign
+- [`docs/ASTEL_REBRAND_V1.8.46.md`](docs/ASTEL_REBRAND_V1.8.46.md) — Astel rebrand: shooting-star identity, icons, splash and branding
 
 ## License
 
-Nocturne is free software: you can redistribute it and/or modify it under the terms of the
+Astel is free software: you can redistribute it and/or modify it under the terms of the
 **GNU General Public License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version** (GPLv3). See [`LICENSE`](LICENSE) for the
 full license text. Required upstream and third-party notices are preserved in

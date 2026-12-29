@@ -3566,7 +3566,7 @@ fun PlayerScreen(
         // FULLSCREEN NOCTURNE LYRICS (True Edge-to-Edge with no insets gaps!)
         val showBlurredCanvas = showFullScreenCanvas && isCanvasActive && isLyricsVisible && !isVisualTransitionActive
 
-        if (lyricsStyle == "Nocturne Style" && isLyricsVisible) {
+        if (lyricsStyle == LyricsStyleNormalizer.ASTEL_STYLE && isLyricsVisible) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -9847,7 +9847,7 @@ private fun PlayerMainContent(
 
                 // Default/Synced LyricsView: stays inside the masked offscreen box (Swept, Kinetic & Timeline render true edge-to-edge)
 
-                if (lyricsStyle != "Nocturne Style" && lyricsStyle != LyricsStyleNormalizer.KINETIC && lyricsStyle != LyricsStyleNormalizer.TIMELINE && isLyricsVisible) {
+                if (lyricsStyle != LyricsStyleNormalizer.ASTEL_STYLE && lyricsStyle != LyricsStyleNormalizer.KINETIC && lyricsStyle != LyricsStyleNormalizer.TIMELINE && isLyricsVisible) {
 
                     CrossfadingPlayerLyricsSlots(
                         st = st,

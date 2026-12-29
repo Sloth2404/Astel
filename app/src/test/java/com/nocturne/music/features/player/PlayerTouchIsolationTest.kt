@@ -22,7 +22,7 @@ class PlayerTouchIsolationTest {
      *   val isControlsInteractive = !st.isLyricsOpen && lyricsAnimProgress < 0.01f
      *   val isControlsColumnComposed = !isLyricsSettled
      *   val isControlsTouchIntercepted = !isControlsInteractive
-     *   val isLyricsContainerComposed = lyricsStyle != "Nocturne Style" && (st.isLyricsOpen || lyricsAnimProgress > 0.005f)
+     *   val isLyricsContainerComposed = lyricsStyle != "Astel Style" && (st.isLyricsOpen || lyricsAnimProgress > 0.005f)
      */
     data class PlayerTouchState(
         val isLyricsOpen: Boolean,
@@ -33,7 +33,7 @@ class PlayerTouchIsolationTest {
         val isControlsInteractive: Boolean get() = !isLyricsOpen && lyricsAnimProgress < 0.01f
         val isControlsColumnComposed: Boolean get() = !isLyricsSettled
         val isControlsTouchIntercepted: Boolean get() = !isControlsInteractive
-        val isLyricsContainerComposed: Boolean get() = lyricsStyle != "Nocturne Style" && (isLyricsOpen || lyricsAnimProgress > 0.005f)
+        val isLyricsContainerComposed: Boolean get() = lyricsStyle != "Astel Style" && (isLyricsOpen || lyricsAnimProgress > 0.005f)
         val lyricsZIndex: Float get() = if (isLyricsContainerComposed) 1f else 0f
         val controlsZIndex: Float get() = 0f
     }

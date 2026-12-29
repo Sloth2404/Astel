@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a crash, playback issue, or UI bug in Nocturne
+description: Report a crash, playback issue, or UI bug in Astel
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -34,7 +34,7 @@ body:
     attributes:
       label: Steps to Reproduce
       placeholder: |
-        1. Open Nocturne
+        1. Open Astel
         2. Play a track
         3. ...
     validations:

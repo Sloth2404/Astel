@@ -514,7 +514,7 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
                             val lastState = WidgetPersistence.getPersistedState(context)
                             val title = lastState?.title?.takeIf { it.isNotBlank() && !it.equals("Song title", ignoreCase = true) }
                                 ?: controller?.playbackState?.value?.nowPlaying?.title?.takeIf { it.isNotBlank() && !it.equals("Song title", ignoreCase = true) }
-                            val artist = lastState?.artist ?: controller?.playbackState?.value?.nowPlaying?.artist ?: "Nocturne Music"
+                            val artist = lastState?.artist ?: controller?.playbackState?.value?.nowPlaying?.artist ?: "Astel Music"
                             val mediaId = lastState?.mediaId ?: controller?.playbackState?.value?.currentMediaItem?.mediaId
 
                             if (title != null) {
@@ -778,7 +778,7 @@ abstract class NocturneWidgetProvider : AppWidgetProvider() {
             ?: "Song Title"
         val artist = state.nowPlaying.artist?.takeIf { it.isNotBlank() }
             ?: persisted?.artist?.takeIf { it.isNotBlank() }
-            ?: "Nocturne Music"
+            ?: "Astel Music"
 
         views.setTextViewText(R.id.widget_title, title)
         views.setTextViewText(R.id.widget_artist, artist)

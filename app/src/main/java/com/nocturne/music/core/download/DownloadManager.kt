@@ -174,7 +174,7 @@ class DownloadManager @Inject constructor(
             val nocturneDirKey = "$customTreeUriStr|"
             val nocturneDir = safDirCache[nocturneDirKey]?.takeIf {
                 runCatching { it.exists() && it.isDirectory }.getOrDefault(false)
-            } ?: getOrCreateDirectory(rootDoc, "Nocturne Music")?.also { safDirCache[nocturneDirKey] = it }
+            } ?: getOrCreateDirectory(rootDoc, DOWNLOAD_ROOT_FOLDER)?.also { safDirCache[nocturneDirKey] = it }
                 ?: return@withLock null
             val resolvedPlaylistDir = getOrCreateDirectory(nocturneDir, cleanPlaylistName)
                 ?: return@withLock null
@@ -484,7 +484,7 @@ class DownloadManager @Inject constructor(
 
         // 2. Public MediaStore Audio on Android Q+ so external players & system media library detect it cleanly
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val relativePath = "${Environment.DIRECTORY_MUSIC}/Nocturne Music/$cleanPlaylistName/"
+            val relativePath = "${Environment.DIRECTORY_MUSIC}/$DOWNLOAD_ROOT_FOLDER/$cleanPlaylistName/"
             val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, audioFileName)
@@ -566,12 +566,12 @@ class DownloadManager @Inject constructor(
         // 3. Pre-Q shared Music directory (or app-private fallback if external public write fails)
         val publicDir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "Nocturne Music/$cleanPlaylistName"
+            "$DOWNLOAD_ROOT_FOLDER/$cleanPlaylistName"
         )
         val targetDir = if (runCatching { (publicDir.exists() || publicDir.mkdirs()) && publicDir.canWrite() }.getOrDefault(false)) {
             publicDir
         } else {
-            File(File(context.filesDir, "Nocturne Music").apply { mkdirs() }, cleanPlaylistName).apply { mkdirs() }
+            File(File(context.filesDir, DOWNLOAD_ROOT_FOLDER).apply { mkdirs() }, cleanPlaylistName).apply { mkdirs() }
         }
         var destFile = File(targetDir, audioFileName)
         var suffix = 1
@@ -1083,6 +1083,14 @@ class DownloadManager @Inject constructor(
     }
 
     internal companion object {
+        /** User-visible download root used for new downloads. */
+        const val DOWNLOAD_ROOT_FOLDER = "Astel Music"
+        /**
+         * Legacy download root created by pre-rebrand builds. Existing downloads remain in this
+         * folder and are kept playable; cleanup and folder operations also understand it.
+         */
+        const val LEGACY_DOWNLOAD_ROOT_FOLDER = "Nocturne Music"
+
         internal fun isDownloadHttpUrl(value: String): Boolean =
             (value.startsWith("https://", true) || value.startsWith("http://", true)) && value.toHttpUrlOrNull() != null
 

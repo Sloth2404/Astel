@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Nocturne Music ships regular updates, so only the latest release receives security fixes. If you are on an older build, update from the [Releases](https://github.com/Sloth2404/Nocturne/releases) page before reporting.
+Astel Music ships regular updates, so only the latest release receives security fixes. If you are on an older build, update from the [Releases](https://github.com/Sloth2404/Nocturne/releases) page before reporting.
 
 | Version | Supported |
 |---|---|
@@ -22,20 +22,20 @@ Please include:
 - Steps to reproduce, or a minimal proof of concept
 - Any suggested fix or mitigation if known
 
-Nocturne Music is maintained independently. We aim to acknowledge reports promptly, evaluate severity, and ship fixes in the next release where possible. Reporters will be credited in release notes unless they prefer to remain anonymous.
+Astel Music is maintained independently. We aim to acknowledge reports promptly, evaluate severity, and ship fixes in the next release where possible. Reporters will be credited in release notes unless they prefer to remain anonymous.
 
 ## Scope
 
 In scope:
-- The Nocturne Music Android application in this repository (including native `libFLAC` JNI bindings under `app/src/main/cpp`)
-- How Nocturne Music stores and handles local credentials, tokens, WebDAV/SMB settings, and backup archives
+- The Astel Music Android application in this repository (including native `libFLAC` JNI bindings under `app/src/main/cpp`)
+- How Astel Music stores and handles local credentials, tokens, WebDAV/SMB settings, and backup archives
 - Official build configuration and release artifacts published on this repository's Releases page
 
 Out of scope:
-- Vulnerabilities in third-party services Nocturne Music communicates with (YouTube, Spotify, lyrics providers, etc.) — report those directly to the respective service
+- Vulnerabilities in third-party services Astel Music communicates with (YouTube, Spotify, lyrics providers, etc.) — report those directly to the respective service
 - Unofficial builds from third-party forks, mirrors, or external app stores
 - Attacks requiring a rooted device or physical access to an unlocked device
-- Outdated dependencies without a demonstrable exploit against Nocturne Music
+- Outdated dependencies without a demonstrable exploit against Astel Music
 
 ## Safe harbor
 

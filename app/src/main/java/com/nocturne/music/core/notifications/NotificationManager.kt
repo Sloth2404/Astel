@@ -175,10 +175,10 @@ object NotificationManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 "NOCTURNE_ANNOUNCEMENTS",
-                "Nocturne Announcements",
+                "Astel Announcements",
                 android.app.NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Notifications from the Nocturne team"
+                description = "Notifications from the Astel team"
             }
             val notificationManager: android.app.NotificationManager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager

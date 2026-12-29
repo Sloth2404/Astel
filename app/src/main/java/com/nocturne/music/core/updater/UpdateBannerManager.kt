@@ -31,6 +31,10 @@ class UpdateBannerManager @Inject constructor(
         private const val PREFS_NAME = "nocturne_update_banner_prefs"
         private const val KEY_LAST_BANNER_URL = "last_banner_url"
         private const val KEY_LAST_REMOTE_HASH = "last_remote_hash"
+        private const val KEY_BUNDLED_BANNER_REVISION = "bundled_banner_revision"
+        // Increment whenever res/drawable/update_banner_default.png changes so upgraded installs
+        // replace a previously cached bundled banner (for example, the Astel rebrand banner).
+        private const val BUNDLED_BANNER_REVISION = 2
         private const val BANNER_FILE_NAME = "current_banner.png"
         private const val WEBP_BANNER_FILE_NAME = "current_banner.webp"
         internal const val MAX_UNCOMPRESSED_BANNER_BYTES = 900_000L
@@ -73,14 +77,20 @@ class UpdateBannerManager @Inject constructor(
     }
 
     init {
-        // Optimize an oversized legacy seeded/cached 4MB PNG on first sync opportunity
-        if (!bannerFile.exists() && !webpBannerFile.exists()) {
+        val hasCachedBanner = bannerFile.exists() || webpBannerFile.exists()
+        val bundledRevision = prefs.getInt(KEY_BUNDLED_BANNER_REVISION, 0)
+        val bundledOutdated = DEFAULT_BANNER_URL.isBlank() && bundledRevision < BUNDLED_BANNER_REVISION
+        // Seed a fresh install, or refresh a cached bundled banner whose artwork changed in an
+        // app update (existing installs keep the old cached file otherwise).
+        if (!hasCachedBanner || bundledOutdated) {
             try {
                 context.resources.openRawResource(R.drawable.update_banner_default).use { input ->
                     FileOutputStream(bannerFile).use { output ->
                         input.copyTo(output)
                     }
                 }
+                if (webpBannerFile.exists()) webpBannerFile.delete()
+                prefs.edit().putInt(KEY_BUNDLED_BANNER_REVISION, BUNDLED_BANNER_REVISION).apply()
             } catch (e: Exception) {
                 NocturneLog.w(TAG, "Pre-seeding default banner failed: ${NocturneLog.describe(e)}")
             }

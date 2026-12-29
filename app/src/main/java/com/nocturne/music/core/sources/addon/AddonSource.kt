@@ -198,7 +198,7 @@ class AddonSource(
         if (manifest != null) {
             if (manifest.resources.isNotEmpty() && !manifest.isPlayable) {
                 val declared = manifest.resources.joinToString(", ")
-                val msg = "Addon declares [$declared] — Nocturne requires search capability"
+                val msg = "Addon declares [$declared] — Astel requires search capability"
                 client.recordFailure(IllegalStateException(msg))
                 return@withContext SourceHealth.Rejected(msg)
             }
@@ -273,7 +273,7 @@ class AddonSource(
         val manifest = manifestRes.getOrNull()
         if (manifest != null && manifest.resources.isNotEmpty() && !manifest.isPlayable) {
             val declared = manifest.resources.joinToString(", ")
-            return@withContext SourceHealth.Rejected("Addon declares [$declared] — Nocturne requires search capability")
+            return@withContext SourceHealth.Rejected("Addon declares [$declared] — Astel requires search capability")
         }
         val manifestErr = manifestRes.exceptionOrNull()
         val manifestAuthCode = (manifestErr as? AddonClient.HttpStatusException)?.code?.takeIf { it == 401 || it == 403 }

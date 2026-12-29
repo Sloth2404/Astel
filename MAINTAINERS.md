@@ -1,6 +1,6 @@
 # Maintainers
 
-Nocturne Music is owned and developed by **Sloth2404**.
+Astel Music is owned and developed by **Sloth2404**.
 
 | Role | GitHub |
 | --- | --- |

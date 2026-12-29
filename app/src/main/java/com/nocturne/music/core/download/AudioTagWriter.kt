@@ -183,7 +183,7 @@ object AudioTagWriter {
             out.write("vorbis".toByteArray(StandardCharsets.US_ASCII))
         }
 
-        val vendor = "NocturneMusic".toByteArray(StandardCharsets.UTF_8)
+        val vendor = "AstelMusic".toByteArray(StandardCharsets.UTF_8)
         writeLeInt32(out, vendor.size)
         out.write(vendor)
 

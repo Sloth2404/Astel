@@ -54,7 +54,9 @@ object MusicQualityNormalizer {
 object LyricsStyleNormalizer {
     const val DYNAMIC = "Dynamic"
     const val CLASSIC = "Classic"
-    const val NOCTURNE_STYLE = "Nocturne Style"
+    const val ASTEL_STYLE = "Astel Style"
+    /** Persisted legacy name from before the Astel rebrand; still normalised to [ASTEL_STYLE]. */
+    const val LEGACY_NOCTURNE_STYLE = "Nocturne Style"
     const val KINETIC = "Kinetic"
     const val TIMELINE = "Timeline"
 
@@ -62,7 +64,7 @@ object LyricsStyleNormalizer {
         null, "" -> DYNAMIC
         DYNAMIC -> DYNAMIC
         CLASSIC, "Default" -> CLASSIC
-        NOCTURNE_STYLE -> NOCTURNE_STYLE
+        ASTEL_STYLE, LEGACY_NOCTURNE_STYLE -> ASTEL_STYLE
         KINETIC, "Kinetic Type", "Kinetic Lyrics" -> KINETIC
         TIMELINE, "Timeline Track", "Timeline Lyrics" -> TIMELINE
         else -> DYNAMIC

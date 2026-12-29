@@ -25,7 +25,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -164,12 +163,10 @@ fun AboutScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.mipmap.ic_launcher_foreground),
-                        contentDescription = "App Icon",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .scale(1.5f),
-                        contentScale = ContentScale.Crop
+                        painter = painterResource(id = R.drawable.astel_splash_logo),
+                        contentDescription = "Astel app icon",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
                     )
                 }
 
@@ -177,7 +174,7 @@ fun AboutScreen(
 
                 Column {
                     Text(
-                        text = "Nocturne",
+                        text = "Astel",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 22.sp
@@ -209,7 +206,7 @@ fun AboutScreen(
 
             AboutActionRow(
                 icon = Icons.Rounded.Star,
-                title = "Nocturne Music (GPLv3)",
+                title = "Astel Music (GPLv3)",
                 onClick = { uriHandler.openUri("https://github.com/Sloth2404/Nocturne") }
             )
 

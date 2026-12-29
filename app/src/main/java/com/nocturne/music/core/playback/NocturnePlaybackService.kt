@@ -3839,7 +3839,7 @@ class NocturnePlaybackService : MediaLibraryService() {
             val player = mediaSession?.player
             if (player?.playWhenReady == true) {
                 player.pause()
-                showPlaybackErrorToast("Open Nocturne and press Play to resume playback.")
+                showPlaybackErrorToast("Open Astel and press Play to resume playback.")
             }
             syncLocks(immediateRelease = true)
             stopSelf()

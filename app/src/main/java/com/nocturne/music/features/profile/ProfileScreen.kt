@@ -224,15 +224,15 @@ fun ProfileScreen(
     }
     val downloadPathDisplayName = remember(downloadDirectoryUri) {
         if (downloadDirectoryUri.isNullOrBlank()) {
-            "Default (Nocturne Music)"
+            "Default (Astel Music)"
         } else {
             try {
                 val uri = android.net.Uri.parse(downloadDirectoryUri)
                 val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
                 val clean = docId.substringAfterLast(':').substringAfterLast('/').ifBlank { "Custom" }
-                "$clean / Nocturne Music"
+                "$clean / Astel Music"
             } catch (e: Exception) {
-                "Custom / Nocturne Music"
+                "Custom / Astel Music"
             }
         }
     }
@@ -598,7 +598,7 @@ fun ProfileScreen(
                                     "Downloading update ($pct%) • Tap to view"
                                 }
                                 is com.nocturne.music.core.updater.UpdateState.Downloaded -> "Download complete • Tap to install"
-                                else -> "Nocturne $ver is ready • Tap to see what's new"
+                                else -> "Astel $ver is ready • Tap to see what's new"
                             }
 
                             Row(
@@ -1571,7 +1571,7 @@ fun ProfileScreen(
                                     icon = Icons.Rounded.FileDownload,
                                     title = "Export Data (JSON)",
                                     subtitle = "Backup listening history and feed to a JSON file",
-                                    onClick = { exportLauncher.launch("nocturne_data_backup.json") },
+                                    onClick = { exportLauncher.launch("astel_data_backup.json") },
                                     trailingContent = { SettingsChevron() }
                                 )
                                 SettingsRowDivider()
@@ -1790,7 +1790,7 @@ fun ProfileScreen(
                     "Timeline",
                     "Kinetic",
                     "Classic",
-                    "Nocturne Style"
+                    "Astel Style"
                 )
                 styles.forEach { styleName ->
                     val isSelected = currentLyricsStyle == styleName

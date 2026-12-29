@@ -1,13 +1,13 @@
 # Third-Party Licenses & Notices
 
-Nocturne incorporates and builds upon open-source libraries, codecs, fonts, upstream code and
+Astel incorporates and builds upon open-source libraries, codecs, fonts, upstream code and
 algorithms. The notices below summarize the third-party components present in this repository
 and build configuration. Full license texts are retained in the repository and in dependency
 artifacts as required.
 
 ## 0. GPLv3 components
 
-- Nocturne is distributed under the **GNU General Public License v3.0**; see [`LICENSE`](LICENSE)
+- Astel is distributed under the **GNU General Public License v3.0**; see [`LICENSE`](LICENSE)
   and [`FORK_NOTICE.md`](FORK_NOTICE.md). Other GPLv3-licensed components used by the project
   retain their notices below and in their respective source files.
 

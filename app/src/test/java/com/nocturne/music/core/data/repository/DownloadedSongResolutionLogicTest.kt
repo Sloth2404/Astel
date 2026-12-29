@@ -134,18 +134,18 @@ class DownloadedSongResolutionLogicTest {
 
     @Test
     fun `detects standard file paths and file URIs`() {
-        val filePath = "/storage/emulated/0/Music/Nocturne Music/Downloads/ATM.m4a"
+        val filePath = "/storage/emulated/0/Music/Astel Music/Downloads/ATM.m4a"
         val (isContent, ext) = resolveLocalDownload(filePath)
 
         assertFalse(isContent)
         assertEquals("m4a", ext)
         assertFalse(isLosslessCodec(ext))
 
-        val fileUri = "file:///data/user/0/com.nocturne.music/files/Nocturne%20Music/Downloads/ATM.webm"
+        val fileUri = "file:///data/user/0/com.nocturne.music/files/Astel%20Music/Downloads/ATM.webm"
         val (isUriContent, uriExt) = resolveLocalDownload(fileUri)
         assertFalse(isUriContent)
         assertEquals("webm", uriExt)
-        assertEquals("/data/user/0/com.nocturne.music/files/Nocturne%20Music/Downloads/ATM.webm", normalizeFilesystemPath(fileUri))
+        assertEquals("/data/user/0/com.nocturne.music/files/Astel%20Music/Downloads/ATM.webm", normalizeFilesystemPath(fileUri))
     }
 
     @Test

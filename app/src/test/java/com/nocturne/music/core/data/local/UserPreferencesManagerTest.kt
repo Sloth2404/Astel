@@ -276,14 +276,17 @@ class UserPreferencesManagerTest {
         assertEquals("Classic", afterClassicRestart.lyricsStyle)
         assertEquals("Classic", afterClassicRestart.lyricsStyleFlow.value)
 
-        // Switching to Nocturne Style and recreating manager
-        afterClassicRestart.lyricsStyle = "Nocturne Style"
-        val afterNocturneRestart = UserPreferencesManager(sharedContext)
-        assertEquals("Nocturne Style", afterNocturneRestart.lyricsStyle)
-        assertEquals("Nocturne Style", afterNocturneRestart.lyricsStyleFlow.value)
+        // Switching to Astel Style and recreating manager
+        afterClassicRestart.lyricsStyle = "Astel Style"
+        val afterAstelRestart = UserPreferencesManager(sharedContext)
+        assertEquals("Astel Style", afterAstelRestart.lyricsStyle)
+        assertEquals("Astel Style", afterAstelRestart.lyricsStyleFlow.value)
+
+        // The legacy persisted name from pre-rebrand builds normalises to Astel Style
+        assertEquals("Astel Style", LyricsStyleNormalizer.normalize("Nocturne Style"))
 
         // Switching back to Dynamic also survives restart
-        afterNocturneRestart.lyricsStyle = "Dynamic"
+        afterAstelRestart.lyricsStyle = "Dynamic"
         val afterDynamicRestart = UserPreferencesManager(sharedContext)
         assertEquals("Dynamic", afterDynamicRestart.lyricsStyle)
         assertEquals("Dynamic", afterDynamicRestart.lyricsStyleFlow.value)

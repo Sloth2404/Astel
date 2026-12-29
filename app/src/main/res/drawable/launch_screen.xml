@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Astel cold-start window background (pre-Android 12): brand mark centred on AMOLED black. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item
+        android:width="188dp"
+        android:height="188dp"
+        android:gravity="center"
+        android:drawable="@drawable/astel_splash_logo" />
+</layer-list>
