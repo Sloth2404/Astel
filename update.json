@@ -1,22 +1,22 @@
 {
-  "versionCode": 52,
-  "versionName": "1.8.43",
-  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.43/Nocturne-v1.8.43-release.apk",
+  "versionCode": 53,
+  "versionName": "1.8.44",
+  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.44/Nocturne-v1.8.44-release.apk",
   "size": "64.5 MB",
   "releaseDate": "29 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Instant album artwork on every track",
-      "description": "The current track's own provider artwork now paints immediately while validated square/catalog artwork resolves in the background. Neighbour tracks pre-warm their raw cover bitmap through the shared ArtworkRepository/Coil cache before you skip, so the next/previous cover is already decoded and available on the first frame."
+      "title": "Scroll-driven artist hero blur",
+      "description": "Artist profiles now tie the hero transition to the real LazyColumn scroll offset. At the top the photo is sharp and full-bleed; as you scroll, a fixed background layer progressively blurs (up to 36dp) and scales slightly while the sharp foreground hero fades out. Collapsing the header leaves a heavy, soft-focus backdrop, and scrolling back to the top restores the original crisp image."
     },
     {
-      "title": "No previous-track cover leakage",
-      "description": "Now Playing artwork layers are reset per track, so an outgoing track's cover can never remain under the incoming title while its cover loads. Swipe-carousel neighbour previews use their own queue entry's artwork or a neutral placeholder instead of borrowing the live cover. Tracks with raw artwork never regress to the placeholder when strict catalog validation cannot find a verified cover."
+      "title": "Separate layers, smooth both ways",
+      "description": "The background backdrop and foreground hero (photo, Motion Artwork canvas, soft foot merge) render as independent layers, so the crossfade blurs in place without ghosting or jumps. Progress is read in the draw phase, avoiding per-frame recomposition, and reverses symmetrically as the list scrolls up."
     },
     {
-      "title": "Race-safe artwork pipeline",
-      "description": "Keeps the v1.8.42 generation-token widget renderer, shared source cache, cancellation checks, retry/fallback policy and square MediaSession artwork."
+      "title": "Dynamic artist palette preserved",
+      "description": "Artist colour extraction, dynamic background, accent, wash gradient, logos, scrims and frosted glass remain untouched. Android 12+ uses a GPU BlurEffect layer; older Android versions use a cached, off-main-thread software blur fallback. No changes to the New tab, Now Playing, lyrics or playback."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

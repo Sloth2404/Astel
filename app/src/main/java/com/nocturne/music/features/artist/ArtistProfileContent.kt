@@ -14,6 +14,7 @@ import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +80,11 @@ import com.nocturne.music.features.player.CanvasVideoConfig
 import com.nocturne.music.features.player.LocalFullPlayerCovered
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
+import coil.imageLoader
+import coil.request.SuccessResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.nocturne.music.features.player.fluid.canvas.StackBlur
 import com.nocturne.music.core.ui.FrostedGlassBox
 import com.nocturne.music.core.ui.LocalHazeState
 import com.nocturne.music.core.ui.optimizedHazeEffect
@@ -117,6 +122,39 @@ import com.nocturne.music.core.components.rememberSectionSnapFlingBehavior
 private val ArtistSectionStarts = SectionStartSelector { _, key ->
     key != "artist_actions" && key != "top_songs_pager"
 }
+
+// Scroll-driven hero transition. At progress 0 the hero is sharp; by the time the
+// artist header item has scrolled off, the fixed backdrop is heavily blurred, zoomed
+// slightly, and the sharp foreground layer has faded out.
+internal const val ARTIST_HERO_MAX_BLUR_DP = 36f
+internal const val ARTIST_HERO_MAX_BACKGROUND_SCALE = 1.08f
+
+// Pre-Android 12 fallback: one cached, downsampled software blur of the hero, crossfaded
+// in by scroll progress instead of per-frame CPU blurring.
+private const val SOFTWARE_HERO_BLUR_WIDTH_PX = 300
+private const val SOFTWARE_HERO_BLUR_RADIUS_PX = 24
+
+internal fun artistHeroScrollProgress(scrollOffsetPx: Float, collapseDistancePx: Float): Float {
+    if (!scrollOffsetPx.isFinite() || scrollOffsetPx <= 0f) return 0f
+    if (!collapseDistancePx.isFinite()) return 0f
+    if (collapseDistancePx <= 0f) return 1f
+    return (scrollOffsetPx / collapseDistancePx).coerceIn(0f, 1f)
+}
+
+private fun normalizedArtistHeroProgress(progress: Float): Float =
+    if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+
+internal fun artistHeroBlurRadiusDp(progress: Float): Float =
+    normalizedArtistHeroProgress(progress) * ARTIST_HERO_MAX_BLUR_DP
+
+internal fun artistHeroForegroundAlpha(progress: Float): Float =
+    1f - normalizedArtistHeroProgress(progress)
+
+internal fun artistHeroBackgroundScale(progress: Float): Float =
+    1f + (ARTIST_HERO_MAX_BACKGROUND_SCALE - 1f) * normalizedArtistHeroProgress(progress)
+
+internal fun artistHeroSoftwareBlurAlpha(progress: Float): Float =
+    normalizedArtistHeroProgress(progress)
 
 // ---- Palette Dark Adaptation (Nocturne Spec) ----
 private fun Color.withHsl(
@@ -263,8 +301,22 @@ fun SharedArtistProfileContent(
 
     val configuration = LocalConfiguration.current
     val artHeight = (configuration.screenWidthDp.dp / 0.82f).coerceAtMost(configuration.screenHeightDp.dp * 0.54f)
+    val artistHeaderHeight = artHeight + 20.dp
+    val artistHeaderCollapsePx = with(LocalDensity.current) { artistHeaderHeight.toPx() }.coerceAtLeast(1f)
     val listState = rememberLazyListState()
-    val artHeightPx = with(LocalDensity.current) { artHeight.toPx() }
+    val heroScrollProgress = remember(listState, artistHeaderCollapsePx) {
+        derivedStateOf {
+            // Drive the hero transform from the real LazyColumn scroll offset. Once the header
+            // item leaves the viewport the progress is saturated at 1 (and unwinds symmetrically
+            // when scrolling back up).
+            val scrolledPx = if (listState.firstVisibleItemIndex == 0) {
+                listState.firstVisibleItemScrollOffset.toFloat()
+            } else {
+                artistHeaderCollapsePx
+            }
+            artistHeroScrollProgress(scrolledPx, artistHeaderCollapsePx)
+        }
+    }
     val pageHazeState = remember { HazeState() }
     var showAllSection by remember(artistName) { mutableStateOf<Pair<String, List<SearchResult>>?>(null) }
 
@@ -282,6 +334,43 @@ fun SharedArtistProfileContent(
     val heroUrl = remember(motionArt, artistImageUrl) {
         motionArt?.heroUrl ?: artistImageUrl
     }
+    val context = LocalContext.current
+    val heroImageModel = remember(heroUrl) {
+        ArtworkUtils.buildHeroImageModel(context, heroUrl)
+    }
+    val canvasVideoUrl = motionArt?.videoUrl
+    val gpuHeroBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val softenFoot = canvasVideoUrl.isNullOrBlank() && gpuHeroBlurSupported
+
+    // Older Android releases have no RenderEffect blur. Load one small blurred copy of the
+    // hero off the main thread and crossfade it in as the header collapses.
+    var softwareHeroBlur by remember(heroUrl) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(heroUrl, gpuHeroBlurSupported) {
+        softwareHeroBlur = null
+        if (gpuHeroBlurSupported || heroUrl.isNullOrBlank()) return@LaunchedEffect
+        val request = ImageRequest.Builder(context)
+            .data(ArtworkUtils.getUltraArtworkUrl(heroUrl) ?: heroUrl)
+            .size(SOFTWARE_HERO_BLUR_WIDTH_PX)
+            .scale(coil.size.Scale.FIT)
+            .crossfade(false)
+            .allowHardware(false)
+            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+            .networkCachePolicy(coil.request.CachePolicy.ENABLED)
+            .build()
+        try {
+            val result = context.imageLoader.execute(request)
+            val source = ((result as? SuccessResult)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                ?: return@LaunchedEffect
+            softwareHeroBlur = withContext(Dispatchers.Default) {
+                StackBlur.blur(source, SOFTWARE_HERO_BLUR_RADIUS_PX, iterations = 3).asImageBitmap()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            softwareHeroBlur = null
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -290,16 +379,6 @@ fun SharedArtistProfileContent(
             .onGloballyPositioned { rootBoxCoords = it }
     ) {
         CompositionLocalProvider(LocalHazeState provides pageHazeState) {
-        val headerOffset = remember {
-            derivedStateOf {
-                if (listState.firstVisibleItemIndex == 0) {
-                    -listState.firstVisibleItemScrollOffset.toFloat()
-                } else {
-                    -artHeightPx * 2f
-                }
-            }
-        }
-
         // Inner Box that acts as hazeSource for the entire screen (hero image + scrolling list items)
         Box(
             modifier = Modifier
@@ -307,64 +386,122 @@ fun SharedArtistProfileContent(
                 .detailBackGlassSource(pageHazeState)
                 .background(dynamicBg)
         ) {
-            // ---- 1. PARALLAX HERO BACKDROP ----
+            // ---- 1. SCROLL-DRIVEN HERO BACKDROP ----
+            // The background image and the sharp foreground hero are separate layers. Scroll
+            // progress is read only inside graphicsLayer lambdas, so scrolling updates blur,
+            // scale and alpha in the draw/layer phase without recomposing the screen.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(artHeight)
-                    .offset { IntOffset(0, headerOffset.value.roundToInt()) }
+                    .clipToBounds()
             ) {
-                val context = LocalContext.current
-                AsyncImage(
-                    model = remember(heroUrl) {
-                        ArtworkUtils.buildHeroImageModel(context, heroUrl)
-                    },
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Looping Motion Artwork Canvas
-                val canvasVideoUrl = motionArt?.videoUrl
-                if (!canvasVideoUrl.isNullOrBlank()) {
-                    val isCovered = com.nocturne.music.features.player.LocalFullPlayerCoveredState.current?.value
-                        ?: LocalFullPlayerCovered.current
-                    ArtistCanvasPlayer(
-                        videoUrl = canvasVideoUrl,
-                        isPlaying = !isCovered,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                // Soft blurred foot merge (Nocturne aesthetic - active only when no canvas video,
-                // because a still blurred over a moving video would freeze the bottom of the video)
-                val softenFoot = canvasVideoUrl.isNullOrBlank() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                if (softenFoot) {
+                // 1a. Fixed background image: progressively blurs and subtly scales with scroll.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val progress = heroScrollProgress.value
+                            val backgroundScale = artistHeroBackgroundScale(progress)
+                            scaleX = backgroundScale
+                            scaleY = backgroundScale
+                            if (gpuHeroBlurSupported) {
+                                val blurRadiusDp = artistHeroBlurRadiusDp(progress)
+                                renderEffect = if (blurRadiusDp > 0.01f) {
+                                    val blurRadiusPx = blurRadiusDp.dp.toPx()
+                                    BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Clamp)
+                                } else {
+                                    null
+                                }
+                            }
+                        }
+                ) {
                     AsyncImage(
-                        model = remember(heroUrl) {
-                            ArtworkUtils.buildHeroImageModel(context, heroUrl)
-                        },
+                        model = heroImageModel,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         alignment = Alignment.TopCenter,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0.35f to Color.Transparent,
-                                        0.75f to Color.Black
-                                    ),
-                                    blendMode = BlendMode.DstIn
-                                )
-                            }
-                            .blur(48.dp)
+                        modifier = Modifier.fillMaxSize()
                     )
+                    if (!gpuHeroBlurSupported) {
+                        softwareHeroBlur?.let { blurredHero ->
+                            Image(
+                                bitmap = blurredHero,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.TopCenter,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        alpha = artistHeroSoftwareBlurAlpha(heroScrollProgress.value)
+                                    }
+                            )
+                        }
+                    }
                 }
 
+                // 1b. Sharp foreground hero (photo + motion canvas + soft foot merge): fades out
+                // continuously as the header scrolls away, revealing the blurred backdrop.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val progress = heroScrollProgress.value
+                            alpha = artistHeroForegroundAlpha(progress)
+                            // Keep the sharp layer registered with the scaling backdrop so the
+                            // crossfade blurs in place instead of ghosting/doubling at mid-scroll.
+                            val foregroundScale = artistHeroBackgroundScale(progress)
+                            scaleX = foregroundScale
+                            scaleY = foregroundScale
+                        }
+                ) {
+                    AsyncImage(
+                        model = heroImageModel,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    // Looping Motion Artwork Canvas
+                    if (!canvasVideoUrl.isNullOrBlank()) {
+                        val isCovered = com.nocturne.music.features.player.LocalFullPlayerCoveredState.current?.value
+                            ?: LocalFullPlayerCovered.current
+                        ArtistCanvasPlayer(
+                            videoUrl = canvasVideoUrl,
+                            isPlaying = !isCovered,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    // Soft blurred foot merge (Nocturne aesthetic - active only when no canvas video,
+                    // because a still blurred over a moving video would freeze the bottom of the video)
+                    if (softenFoot) {
+                        AsyncImage(
+                            model = heroImageModel,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0.35f to Color.Transparent,
+                                            0.75f to Color.Black
+                                        ),
+                                        blendMode = BlendMode.DstIn
+                                    )
+                                }
+                                .blur(48.dp)
+                        )
+                    }
+                }
+
+                // Fixed overlays above both image layers so the scrim/wash never double-apply
+                // while the foreground crossfades into the blurred background.
                 // Top scrim for status bar and back button protection
                 Box(
                     modifier = Modifier
@@ -415,7 +552,7 @@ fun SharedArtistProfileContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(artHeight + 20.dp),
+                            .height(artistHeaderHeight),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         val logoUrl = motionArt?.logoUrl
