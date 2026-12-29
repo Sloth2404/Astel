@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -446,26 +445,6 @@ class UpdateManager @Inject constructor(
         try {
             if (!apkFile.exists() || apkFile.length() <= 0) {
                 NocturneLog.w("UpdateManager", "Cannot install: APK file does not exist or is empty")
-                return
-            }
-
-            // Android 8.0+ (API 26+) unknown sources install permission check
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-                val manageIntent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")
-                ).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                try {
-                    context.startActivity(manageIntent)
-                } catch (e: Exception) {
-                    try {
-                        context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                        })
-                    } catch (_: Exception) {}
-                }
                 return
             }
 

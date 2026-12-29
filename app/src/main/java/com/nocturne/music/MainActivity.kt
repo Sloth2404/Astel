@@ -6,8 +6,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
-import android.provider.Settings
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -164,9 +162,7 @@ class MainActivity : ComponentActivity() {
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _: Boolean ->
-        requestIgnoreBatteryOptimizations()
-    }
+    ) { _: Boolean -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -227,34 +223,6 @@ class MainActivity : ComponentActivity() {
                 }
                 if (needsNotificationPermission) {
                     requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    requestIgnoreBatteryOptimizations()
-                }
-            }
-        }
-    }
-
-    private fun requestIgnoreBatteryOptimizations() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        lifecycleScope.launch {
-            val shouldPrompt = withContext(Dispatchers.IO) {
-                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                powerManager != null && !powerManager.isIgnoringBatteryOptimizations(packageName)
-            }
-            if (shouldPrompt) {
-                try {
-                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = Uri.parse("package:$packageName")
-                    }
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    com.nocturne.music.core.utils.NocturneLog.w("MainActivity", "Direct battery prompt failed, falling back to settings: ${com.nocturne.music.core.utils.NocturneLog.describe(e)}")
-                    try {
-                        val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                        startActivity(fallbackIntent)
-                    } catch (e2: Exception) {
-                        com.nocturne.music.core.utils.NocturneLog.w("MainActivity", "Battery settings unavailable: ${com.nocturne.music.core.utils.NocturneLog.describe(e2)}")
-                    }
                 }
             }
         }
