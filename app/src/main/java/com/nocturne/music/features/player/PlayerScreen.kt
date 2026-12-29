@@ -12153,10 +12153,10 @@ private fun ArtworkCarouselPreviewCard(
         if (query != null) albumRepository.prefetchNeighbor(query)
     }
     val targetUrl = (coverState as? AlbumArtworkRepository.State.Ready)?.url?.takeIf { it.isNotBlank() }
-    // Retain the cover the live card is showing while the neighbour is unresolved. Only an
-    // initial load with no fallback at all (or a genuinely Unavailable track once the live card
-    // resolves it) falls through to the neutral placeholder.
-    val readyUrl = targetUrl ?: fallbackCoverUrl?.takeIf { it.isNotBlank() }
+    // A neighbour preview must always describe ITS OWN queue entry. While its validated cover
+    // is still loading, show that track's raw provider artwork or its neutral placeholder —
+    // never the live/previous track's cover (stale-artwork bug).
+    val readyUrl = targetUrl ?: query?.rawArtworkUri?.trim()?.takeIf { it.isNotEmpty() }
     if (readyUrl.isNullOrBlank()) {
         com.nocturne.music.core.components.NeutralAlbumArtPlaceholder(
             modifier = previewModifier,
@@ -12508,17 +12508,25 @@ private fun PlayerArtworkSteadyCard(
     onDisplayedCoverUrlChange: (String) -> Unit = {},
 ) {
     val radiusShape = RoundedCornerShape(artworkRadius.coerceAtLeast(0.dp))
+    val artworkTrackKey = albumArtworkQuery?.cacheKey() ?: "no-track"
     // Key the collection by query identity: collectAsStateWithLifecycle's remembered state does
     // not reset its value when the flow instance changes, so without this the first frame after
     // a track change would read the previous track's Ready state (and then miss the handoff snap).
-    val coverState by androidx.compose.runtime.key(albumArtworkQuery?.cacheKey()) {
+    val coverState by androidx.compose.runtime.key(artworkTrackKey) {
         albumRepository.stateOf(albumArtworkQuery).collectAsStateWithLifecycle()
     }
-    LaunchedEffect(albumArtworkQuery?.cacheKey()) {
+    LaunchedEffect(artworkTrackKey) {
         if (albumArtworkQuery != null) albumRepository.prefetchCurrent(albumArtworkQuery)
     }
     val readyUrl = (coverState as? AlbumArtworkRepository.State.Ready)?.url
-    val readyKey = remember(readyUrl) { readyUrl?.let { ArtworkKey.parse(it) } }
+    // Paint the CURRENT track's own raw provider artwork immediately while validation/catalog
+    // lookup is still running. Never wait on a previous track's cover or strict catalog results.
+    val provisionalRawUrl = albumArtworkQuery?.rawArtworkUri
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && (coverState is AlbumArtworkRepository.State.Loading ||
+            coverState is AlbumArtworkRepository.State.Unavailable) }
+    val effectiveUrl = readyUrl?.takeIf { it.isNotBlank() } ?: provisionalRawUrl
+    val readyKey = remember(effectiveUrl) { effectiveUrl?.let { ArtworkKey.parse(it) } }
     val artworkStateFlow = remember(readyKey) { artworkRepository.stateOf(readyKey) }
     // Same flow-switch guard for the bitmap state keyed by the cover's canonical ArtworkKey.
     val artworkState by androidx.compose.runtime.key(readyKey) {
@@ -12531,7 +12539,7 @@ private fun PlayerArtworkSteadyCard(
         is ArtworkState.Failed -> state.retained
         ArtworkState.Unavailable -> null
     }?.takeUnless { it.isRecycled || it.width <= 0 || it.height <= 0 }
-    val target = readyUrl?.takeIf { it.isNotBlank() }?.let { url ->
+    val target = effectiveUrl?.takeIf { it.isNotBlank() }?.let { url ->
         val key = readyKey
         if (key != null && targetBitmap != null) {
             PlayerDisplayedArtwork(key.value, targetBitmap, url)
@@ -12540,7 +12548,7 @@ private fun PlayerArtworkSteadyCard(
 
     // If the seeded bitmap was evicted (rare aggressive trim), restore the base decode first;
     // otherwise only the higher-resolution same-identity upgrade runs, after the transition.
-    LaunchedEffect(readyKey, readyUrl) {
+    LaunchedEffect(readyKey, effectiveUrl) {
         val key = readyKey ?: return@LaunchedEffect
         if (artworkRepository.currentBitmap(key) == null) {
             artworkRepository.request(key, ArtworkRepository.BASE_TIER_PX)
@@ -12549,14 +12557,20 @@ private fun PlayerArtworkSteadyCard(
         artworkRepository.request(key, PLAYER_ALBUM_COVER_TARGET_PX)
     }
 
-    var shown by remember { mutableStateOf<PlayerDisplayedArtwork?>(null) }
-    var incoming by remember { mutableStateOf<PlayerDisplayedArtwork?>(null) }
-    val fade = remember { androidx.compose.animation.core.Animatable(1f) }
-    var lastSnapNonce by remember { androidx.compose.runtime.mutableIntStateOf(snapToCurrentArtworkNonce) }
-    var snapPending by remember { mutableStateOf(false) }
-    val isUnavailable = coverState is AlbumArtworkRepository.State.Unavailable
+    // Per-track layers: switching tracks resets these immediately so the outgoing track's cover
+    // can never be composed under the incoming track's title/artist for even one frame.
+    var shown by remember(artworkTrackKey) { mutableStateOf<PlayerDisplayedArtwork?>(null) }
+    var incoming by remember(artworkTrackKey) { mutableStateOf<PlayerDisplayedArtwork?>(null) }
+    val fade = remember(artworkTrackKey) { androidx.compose.animation.core.Animatable(1f) }
+    var lastSnapNonce by remember(artworkTrackKey) {
+        androidx.compose.runtime.mutableIntStateOf(snapToCurrentArtworkNonce)
+    }
+    var snapPending by remember(artworkTrackKey) { mutableStateOf(false) }
+    val isUnavailable = target == null &&
+        coverState is AlbumArtworkRepository.State.Unavailable &&
+        provisionalRawUrl == null
 
-    LaunchedEffect(target?.identity, target?.bitmap, snapToCurrentArtworkNonce, isUnavailable) {
+    LaunchedEffect(artworkTrackKey, target?.identity, target?.bitmap, snapToCurrentArtworkNonce, isUnavailable) {
         if (snapToCurrentArtworkNonce != lastSnapNonce) {
             lastSnapNonce = snapToCurrentArtworkNonce
             snapPending = true

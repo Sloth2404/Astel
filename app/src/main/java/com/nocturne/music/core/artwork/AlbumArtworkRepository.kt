@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 
 /**
  * Pure artwork-source classification and aspect/dimension validation policy.
@@ -192,7 +194,7 @@ class AlbumArtworkRepository @Inject constructor(
         }
     }
 
-    enum class Source { LOCAL, CATALOG_PROVIDER, PROVIDER_SQUARE, VERIFIED_CATALOG }
+    enum class Source { LOCAL, CATALOG_PROVIDER, PROVIDER_SQUARE, VERIFIED_CATALOG, RAW_FALLBACK }
 
     sealed interface State {
         data object Loading : State
@@ -409,7 +411,9 @@ class AlbumArtworkRepository @Inject constructor(
         synchronized(lock) {
             readyByKey.remove(trackKey)
             readyByKey[trackKey] = ready
-            if (persist && ready.source != Source.LOCAL && ready.url.startsWith("http", ignoreCase = true)) {
+            if (persist && ready.source != Source.LOCAL &&
+                ready.source != Source.RAW_FALLBACK && ready.url.startsWith("http", ignoreCase = true)
+            ) {
                 ensurePersistedLoadedLocked()
                 val editor = prefs.edit()
                 putPersistedLocked(
@@ -477,17 +481,26 @@ class AlbumArtworkRepository @Inject constructor(
         synchronized(lock) {
             if (isSettled(entry)) return
             entry.flow.value = State.Loading
+            val entryKey = query.cacheKey()
             entry.job = scope.launch {
                 val result = try {
-                    resolve(query)
+                    resolve(query) { provisional ->
+                        synchronized(lock) {
+                            // Publish the current track's own artwork immediately while stricter
+                            // validation/catalog lookup is still running (never wait on a network
+                            // round trip before the first cover paints).
+                            if (entries[entryKey] === entry && entry.flow.value is State.Loading) {
+                                entry.flow.value = provisional
+                            }
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Throwable) {
                     State.Unavailable
                 }
                 synchronized(lock) {
-                    val key = query.cacheKey()
-                    val stillCurrent = entries[key] === entry
+                    val stillCurrent = entries[entryKey] === entry
                     if (stillCurrent) {
                         entry.flow.value = result
                         entry.completedAtMs = clock()
@@ -498,12 +511,58 @@ class AlbumArtworkRepository @Inject constructor(
         }
     }
 
-    private suspend fun resolve(query: Query): State {
+    private fun isDisplayableArtworkUrl(raw: String): Boolean {
+        val value = raw.trim()
+        if (value.isEmpty()) return false
+        return value.startsWith("http://", ignoreCase = true) ||
+            value.startsWith("https://", ignoreCase = true) ||
+            value.startsWith("content://", ignoreCase = true) ||
+            value.startsWith("file://", ignoreCase = true) ||
+            value.startsWith("/")
+    }
+
+    private suspend fun resolve(
+        query: Query,
+        onProvisional: (State.Ready) -> Unit,
+    ): State {
         val trackKey = query.cacheKey()
         synchronized(lock) { readyByKey[trackKey] }?.let { return it }
 
         val raw = query.rawArtworkUri?.trim().orEmpty()
         val rawKind = AlbumArtworkPolicy.classifyUrl(raw)
+        val albumKey = query.albumCacheKey()
+        val persistedUrl = synchronized(lock) { persistedCoverForLocked(trackKey, albumKey) }
+
+        // Immediate, track-owned artwork: the raw provider image/persisted cover for THIS track
+        // paints right away; validated square/catalog sources replace it only after validation.
+        val provisional: State.Ready? = when {
+            rawKind == AlbumArtworkPolicy.UrlKind.LOCAL && isDisplayableArtworkUrl(raw) ->
+                State.Ready(raw, Source.LOCAL)
+            rawKind == AlbumArtworkPolicy.UrlKind.CATALOG_COVER && isDisplayableArtworkUrl(raw) ->
+                State.Ready(raw, Source.CATALOG_PROVIDER)
+            !persistedUrl.isNullOrBlank() && persistedUrl != raw && isDisplayableArtworkUrl(persistedUrl) ->
+                State.Ready(persistedUrl, sourceForPersistedUrl(persistedUrl))
+            AlbumArtworkPolicy.providerSquareFallbackAllowed(query, raw) && isDisplayableArtworkUrl(raw) ->
+                State.Ready(raw, Source.PROVIDER_SQUARE)
+            isDisplayableArtworkUrl(raw) -> State.Ready(raw, Source.RAW_FALLBACK)
+            else -> null
+        }
+        if (provisional != null) {
+            coroutineContext.ensureActive()
+            onProvisional(provisional)
+        }
+
+        // Warm the raw cover into the shared Coil/ArtworkRepository cache even when it is not a
+        // trusted square album cover (video/provider thumbnails). Neighbour prefetch therefore
+        // downloads/decodes the next track's artwork BEFORE the user skips, so the first frame of
+        // the new track can paint immediately instead of waiting on a network round trip.
+        val rawWillBeValidated = rawKind == AlbumArtworkPolicy.UrlKind.LOCAL ||
+            rawKind == AlbumArtworkPolicy.UrlKind.CATALOG_COVER ||
+            AlbumArtworkPolicy.providerSquareFallbackAllowed(query, raw)
+        if (!rawWillBeValidated && isDisplayableArtworkUrl(raw)) {
+            coroutineContext.ensureActive()
+            artworkRepository.loadCandidateBitmap(raw, ArtworkRepository.BASE_TIER_PX)
+        }
 
         // 1. Local downloaded / MediaStore / embedded artwork always wins and works offline.
         if (rawKind == AlbumArtworkPolicy.UrlKind.LOCAL) {
@@ -522,8 +581,6 @@ class AlbumArtworkRepository @Inject constructor(
         // 2b. Reuse a previously validated cover for this track/album. This avoids the catalog
         // lookup round-trip entirely on replay/relaunch and makes same-album neighbour tracks
         // resolve from one warm image cache entry.
-        val albumKey = query.albumCacheKey()
-        val persistedUrl = synchronized(lock) { persistedCoverForLocked(trackKey, albumKey) }
         if (!persistedUrl.isNullOrBlank() && persistedUrl != raw) {
             if (validateSquareCandidate(persistedUrl) != null) {
                 val source = sourceForPersistedUrl(persistedUrl)
@@ -543,6 +600,22 @@ class AlbumArtworkRepository @Inject constructor(
         val catalogUrl = findVerifiedCatalogCover(query)
         if (!catalogUrl.isNullOrBlank() && validateSquareCandidate(catalogUrl) != null) {
             return rememberReady(trackKey, query, State.Ready(catalogUrl, Source.VERIFIED_CATALOG))
+        }
+
+        // 5. Never regress to a placeholder/previous track when this track actually has its own
+        // artwork URL. The raw fallback is memory-only (not persisted as an album cover).
+        if (isDisplayableArtworkUrl(raw)) {
+            val fallbackSource = when (rawKind) {
+                AlbumArtworkPolicy.UrlKind.LOCAL -> Source.LOCAL
+                AlbumArtworkPolicy.UrlKind.CATALOG_COVER -> Source.CATALOG_PROVIDER
+                else -> Source.RAW_FALLBACK
+            }
+            return rememberReady(
+                trackKey = trackKey,
+                query = query,
+                ready = State.Ready(raw, fallbackSource),
+                persist = false,
+            )
         }
         return State.Unavailable
     }

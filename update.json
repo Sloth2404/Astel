@@ -1,22 +1,22 @@
 {
-  "versionCode": 51,
-  "versionName": "1.8.42",
-  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.42/Nocturne-v1.8.42-release.apk",
+  "versionCode": 52,
+  "versionName": "1.8.43",
+  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.43/Nocturne-v1.8.43-release.apk",
   "size": "64.5 MB",
   "releaseDate": "29 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Race-safe artwork during rapid skips",
-      "description": "Rewrote the asynchronous artwork request lifecycle so every render carries a generation token and is validated against the latest track/artwork URI before committing. Rapid next/previous skips cancel obsolete requests cooperatively, discard late responses, and keep the previous cover visible until the new one is ready. Widget bitmap processing now checks cancellation between rows/octaves, stale persistence generations are skipped, and artwork requests are tied to the latest metadata + matching bitmap generation on disk."
+      "title": "Instant album artwork on every track",
+      "description": "The current track's own provider artwork now paints immediately while validated square/catalog artwork resolves in the background. Neighbour tracks pre-warm their raw cover bitmap through the shared ArtworkRepository/Coil cache before you skip, so the next/previous cover is already decoded and available on the first frame."
     },
     {
-      "title": "One shared artwork source cache",
-      "description": "Widget artwork source loading now uses the same ArtworkRepository/Coil singleton, disk cache, coalesced in-flight requests and bounded bitmap pool as the player and mini-player. Failed requests retry with bounded backoff, then fall back cleanly without pairing an old cover with a new track."
+      "title": "No previous-track cover leakage",
+      "description": "Now Playing artwork layers are reset per track, so an outgoing track's cover can never remain under the incoming title while its cover loads. Swipe-carousel neighbour previews use their own queue entry's artwork or a neutral placeholder instead of borrowing the live cover. Tracks with raw artwork never regress to the placeholder when strict catalog validation cannot find a verified cover."
     },
     {
-      "title": "Nothing OS media widget artwork",
-      "description": "MediaSession exposes a signed 512x512 full-bleed square artwork URI and bitmap so system media widgets show the complete cover without letterbox bars or side panels."
+      "title": "Race-safe artwork pipeline",
+      "description": "Keeps the v1.8.42 generation-token widget renderer, shared source cache, cancellation checks, retry/fallback policy and square MediaSession artwork."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."
