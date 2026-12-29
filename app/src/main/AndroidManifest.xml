@@ -1,32 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Core Music Player Permissions -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Foreground Service for Music Playback -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- System Permissions -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:mimeType="application/vnd.android.package-archive" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.INSTALL_PACKAGE" />
-            <data android:mimeType="application/vnd.android.package-archive" />
-        </intent>
     </queries>
+
     <application
         android:name=".NocturneApplication"
         android:allowBackup="true"
@@ -39,6 +33,7 @@
         android:supportsRtl="true"
         android:windowSoftInputMode="adjustResize"
         android:theme="@style/Theme.Nocturne">
+
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTask"
@@ -49,7 +44,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- System Music Player Resolver (Samsung One UI Media panel / Quick Settings chooser) -->
+            <!-- System Music Player Resolver -->
             <intent-filter>
                 <action android:name="android.intent.action.MUSIC_PLAYER" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -63,13 +58,13 @@
                 <category android:name="android.intent.category.APP_MUSIC" />
             </intent-filter>
 
-            <!-- Media playback search from Assistant / voice / system search -->
+            <!-- Media playback search -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- Audio file handler (content & file schemes) -->
+            <!-- Audio file handler -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -94,7 +89,7 @@
                 <data android:scheme="file" android:mimeType="application/itunes" />
             </intent-filter>
         </activity>
-        
+
         <activity
             android:name="net.openid.appauth.RedirectUriReceiverActivity"
             android:exported="true">
@@ -105,7 +100,7 @@
                 <data android:scheme="nocturne" android:host="callback"/>
             </intent-filter>
         </activity>
-        
+
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
@@ -147,21 +142,21 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
-        <!-- Disable androidx.startup to fix NoClassDefFoundError on R$string -->
+        <!-- Disable androidx.startup -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
             xmlns:tools="http://schemas.android.com/tools"
             tools:node="remove" />
-            
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             xmlns:tools="http://schemas.android.com/tools"
             tools:node="merge" />
 
-        <!-- Home Screen Widgets (Supports 2x2, 4x2, 3x2, 2x4, 2x3, 4x4, 3x4) -->
+        <!-- Home Screen Widgets -->
         <receiver
             android:name=".features.widget.NocturneMiniWidgetProvider"
             android:label="@string/widget_name_mini"
@@ -239,4 +234,3 @@
     </application>
 
 </manifest>
-
