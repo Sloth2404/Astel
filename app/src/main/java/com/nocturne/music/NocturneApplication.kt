@@ -75,7 +75,14 @@ class NocturneApplication : Application(), Configuration.Provider, ImageLoaderFa
                 val response = chain.proceed(request)
                 if (response.code == 404) {
                     val urlString = request.url.toString()
-                    if (urlString.contains("maxresdefault.jpg")) {
+                    if (urlString.contains("hq720.jpg")) {
+                        // Not every upload has an HD frame; sddefault exists far more widely and
+                        // the existing sddefault -> hqdefault fallback still applies below.
+                        response.close()
+                        val fallbackUrl = urlString.replace("hq720.jpg", "sddefault.jpg")
+                        val fallbackRequest = request.newBuilder().url(fallbackUrl).build()
+                        return@addInterceptor chain.proceed(fallbackRequest)
+                    } else if (urlString.contains("maxresdefault.jpg")) {
                         response.close()
                         val fallbackUrl = urlString.replace("maxresdefault.jpg", "hqdefault.jpg")
                         val fallbackRequest = request.newBuilder().url(fallbackUrl).build()

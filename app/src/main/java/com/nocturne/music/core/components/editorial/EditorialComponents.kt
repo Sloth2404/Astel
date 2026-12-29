@@ -219,6 +219,7 @@ fun EditorialArtwork(
     contentScale: ContentScale = ContentScale.Crop,
     placeholderIcon: ImageVector = Icons.Rounded.MusicNote,
     placeholderTint: Color = EditorialColors.textTertiary,
+    showHairline: Boolean = true,
 ) {
     val context = LocalContext.current
     val request = remember(model) {
@@ -235,7 +236,7 @@ fun EditorialArtwork(
         modifier = modifier
             .clip(shape)
             .background(EditorialColors.artworkPlaceholder)
-            .border(0.5.dp, EditorialColors.hairline, shape),
+            .then(if (showHairline) Modifier.border(0.5.dp, EditorialColors.hairline, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

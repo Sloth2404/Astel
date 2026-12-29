@@ -1,22 +1,22 @@
 {
-  "versionCode": 53,
-  "versionName": "1.8.44",
-  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.44/Nocturne-v1.8.44-release.apk",
+  "versionCode": 54,
+  "versionName": "1.8.45",
+  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.45/Nocturne-v1.8.45-release.apk",
   "size": "64.5 MB",
   "releaseDate": "29 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Scroll-driven artist hero blur",
-      "description": "Artist profiles now tie the hero transition to the real LazyColumn scroll offset. At the top the photo is sharp and full-bleed; as you scroll, a fixed background layer progressively blurs (up to 36dp) and scales slightly while the sharp foreground hero fades out. Collapsing the header leaves a heavy, soft-focus backdrop, and scrolling back to the top restores the original crisp image."
+      "title": "Editorial Listen Now",
+      "description": "Listen Now has been redesigned as a quiet, artwork-first editorial feed: a compact time-of-day greeting, large Hot Picks for You cards with title and artist over a soft scrim, Recently Played tiles, Made for You mixes, circular Favourite Artists, Albums You Might Like and a compact Continue Listening card. Everything sits on a pure dark canvas with borderless 1:1 artwork, generous spacing and mixed carousel layouts."
     },
     {
-      "title": "Separate layers, smooth both ways",
-      "description": "The background backdrop and foreground hero (photo, Motion Artwork canvas, soft foot merge) render as independent layers, so the crossfade blurs in place without ghosting or jumps. Progress is read in the draw phase, avoiding per-frame recomposition, and reverses symmetrically as the list scrolls up."
+      "title": "Built from real listening data",
+      "description": "Hot Picks come from your discovery shelf and fall back to curated picks for a new profile; Recently Played merges your live history with speed dial newest-first and updates the moment a track starts; Made for You only shows Liked Songs and playlists that actually exist plus genuine history-driven mixes; Favourite Artists opens the existing artist profile; Albums open the existing album screen. Recommendations are de-duplicated, and empty sections stay hidden instead of inventing data."
     },
     {
-      "title": "Dynamic artist palette preserved",
-      "description": "Artist colour extraction, dynamic background, accent, wash gradient, logos, scrims and frosted glass remain untouched. Android 12+ uses a GPU BlurEffect layer; older Android versions use a cached, off-main-thread software blur fallback. No changes to the New tab, Now Playing, lyrics or playback."
+      "title": "Smooth, lightweight and offline-aware",
+      "description": "Horizontal carousels are lazy-loaded with cached artwork and a subtle one-time entrance fade; only the Continue Listening card observes the playback position. Pull-to-refresh, press-and-hold quick actions, offline cached picks, a clear offline empty state and the bottom navigation, mini-player and every other screen (Now Playing, lyrics, New, Radio, Library, Search) are preserved."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

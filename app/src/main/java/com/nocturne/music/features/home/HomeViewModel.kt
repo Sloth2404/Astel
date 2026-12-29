@@ -25,8 +25,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -149,6 +151,88 @@ class HomeViewModel @Inject constructor(
 
     /** Source identity of the active playback queue, used to highlight its Speed dial tile. */
     val activeQueueContext: StateFlow<QueueContext?> = playbackController.activeQueueContext
+
+    /** Live playback position for the compact Continue Listening section. */
+    val currentPosition: StateFlow<Long> = playbackController.currentPosition
+
+    /**
+     * Local collections used by the editorial "Made for You" shelf. Derived from the existing
+     * playlist store and seeded from real track artwork when a playlist has no explicit cover.
+     */
+    private val libraryCollections: StateFlow<List<HomeCollectionSnapshot>> =
+        playlistRepository.allPlaylists
+            .map { playlists ->
+                withContext(Dispatchers.IO) {
+                    val snapshots = ArrayList<HomeCollectionSnapshot>(minOf(playlists.size, 24))
+                    for (playlist in playlists.take(24)) {
+                        if (playlist.trackCount <= 0) continue
+                        val isArtistFavorite = playlist.spotifyPlaylistId
+                            ?.startsWith(PlaylistRepository.ARTIST_FAVORITE_PREFIX) == true
+                        val explicitArtwork = playlist.customCoverUri?.takeIf { it.isNotBlank() }
+                            ?: playlist.coverArtUrl
+                                ?.split(",")
+                                ?.asSequence()
+                                ?.map { it.trim() }
+                                ?.firstOrNull { it.isNotBlank() }
+                        val artwork = explicitArtwork ?: playlistRepository
+                            .getTracksForPlaylistSync(playlist.id)
+                            .firstOrNull { it.thumbnailUrl.isNotBlank() }
+                            ?.thumbnailUrl
+                            .orEmpty()
+                        snapshots += HomeCollectionSnapshot(
+                            id = playlist.id,
+                            name = playlist.name,
+                            isLikedSongs = playlist.isLikedSongs,
+                            isArtistFavorite = isArtistFavorite,
+                            trackCount = playlist.trackCount,
+                            artworkUrl = artwork,
+                            lastPlayedTimestamp = playlist.lastPlayedTimestamp,
+                        )
+                    }
+                    snapshots
+                }
+            }
+            .distinctUntilChanged()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = emptyList(),
+            )
+
+    /**
+     * Editorial Home composition over the existing offline-first shelves, listening history,
+     * speed dial and local collections. Pure computation; performs no network I/O.
+     */
+    val editorial: StateFlow<HomeEditorial> = combine(
+        uiState,
+        historyRepository.history,
+        speedDialEntries,
+        libraryCollections,
+    ) { state, history, speedDial, collections ->
+        val shelves = when (state) {
+            is AdvancedHomeUiState.FreshDataSuccess -> state.shelves
+            is AdvancedHomeUiState.CachedDataSuccess -> state.shelves
+            is AdvancedHomeUiState.Error -> state.cachedShelves.orEmpty()
+            is AdvancedHomeUiState.Loading -> emptyList()
+        }
+        HomeEditorialComposer.compose(
+            shelves = shelves,
+            history = history,
+            speedDialEntries = speedDial,
+            playlists = collections,
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = HomeEditorial(),
+        )
+
+    /** Toggles playback for the compact Continue Listening card, reusing the existing controller. */
+    fun togglePlayPause() {
+        playbackController.togglePlayPause()
+    }
 
     fun toggleSpeedDialPin(entry: SpeedDialEntry, onResult: (SpeedDialPinResult) -> Unit = {}) {
         viewModelScope.launch {

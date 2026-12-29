@@ -9,7 +9,7 @@ Compose and AndroidX Media3. It combines an artwork-first editorial interface wi
 streaming, offline downloads, synchronized lyrics, a full queue/radio engine and background
 playback.
 
-Current release: **v1.8.44** (`versionCode 53`) · Package: `com.nocturne.music`
+Current release: **v1.8.45** (`versionCode 54`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 ## Screenshots
@@ -40,9 +40,11 @@ Monochrome. All third-party trademarks belong to their respective owners.
 
 ### Editorial interface
 
-- **Listen Now:** large-title editorial feed with category pills, a two-column Recently Played
-  grid, wide hero cards, horizontal artwork shelves, offline downloads, pull-to-refresh and
-  long-press quick actions.
+- **Listen Now:** minimalist editorial Home built from real listening data: a time-of-day
+  greeting, **Hot Picks for You**, **Recently Played**, **Made for You**, **Favourite Artists**,
+  **Albums You Might Like** and a compact **Continue Listening** card. Mixed featured, square-card
+  and circular-carousel layouts, borderless 1:1 artwork, pull-to-refresh, offline downloads,
+  press-and-hold quick actions, and an offline/empty fallback for new profiles.
 - **New / Browse:** data-driven discovery built from real catalog moods and genres with a
   featured hero and two-column artwork cards.
 - **Radio:** starts endless song radio from real listening-history seeds and surfaces catalog
@@ -205,6 +207,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/RAPID_ARTWORK_PIPELINE_V1.8.42.md`](docs/RAPID_ARTWORK_PIPELINE_V1.8.42.md) — race-safe artwork loading for rapid skips
 - [`docs/INSTANT_CURRENT_ARTWORK_V1.8.43.md`](docs/INSTANT_CURRENT_ARTWORK_V1.8.43.md) — immediate per-track artwork and no previous-cover leakage
 - [`docs/ARTIST_BLUR_SCROLL_V1.8.44.md`](docs/ARTIST_BLUR_SCROLL_V1.8.44.md) — scroll-driven artist hero blur transition
+- [`docs/HOME_EDITORIAL_V1.8.45.md`](docs/HOME_EDITORIAL_V1.8.45.md) — editorial Listen Now (Home) redesign
 
 ## License
 
