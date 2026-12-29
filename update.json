@@ -1,22 +1,22 @@
 {
-  "versionCode": 50,
-  "versionName": "1.8.41",
-  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.41/Nocturne-v1.8.41-release.apk",
+  "versionCode": 51,
+  "versionName": "1.8.42",
+  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.42/Nocturne-v1.8.42-release.apk",
   "size": "64.5 MB",
   "releaseDate": "29 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Nothing OS media widget artwork fix",
-      "description": "MediaSession now publishes a signed content:// artwork URI backed by a normalized 512x512 full-bleed CENTER_CROP cover, in addition to the square bitmap. System widgets that load the album-art URI themselves (including Nothing OS Media Player) now receive a full-bleed square image with no black letterbox bars or side panels. Nocturne's own UI continues to use the original full-resolution artwork."
+      "title": "Race-safe artwork during rapid skips",
+      "description": "Rewrote the asynchronous artwork request lifecycle so every render carries a generation token and is validated against the latest track/artwork URI before committing. Rapid next/previous skips cancel obsolete requests cooperatively, discard late responses, and keep the previous cover visible until the new one is ready. Widget bitmap processing now checks cancellation between rows/octaves, stale persistence generations are skipped, and artwork requests are tied to the latest metadata + matching bitmap generation on disk."
     },
     {
-      "title": "Full-bleed widget and media artwork",
-      "description": "Nocturne widgets and media-session bitmaps strip baked-in letterboxing and grey side panels and use exact CENTER_CROP scaling. Track changes cancel stale renders and swap metadata with matching artwork in one update."
+      "title": "One shared artwork source cache",
+      "description": "Widget artwork source loading now uses the same ArtworkRepository/Coil singleton, disk cache, coalesced in-flight requests and bounded bitmap pool as the player and mini-player. Failed requests retry with bounded backoff, then fall back cleanly without pairing an old cover with a new track."
     },
     {
-      "title": "Icon-only Now Playing controls",
-      "description": "The six Now Playing controls are bare white icons with no circular backgrounds, borders, glass, shadows, elevation, ripples or active containers."
+      "title": "Nothing OS media widget artwork",
+      "description": "MediaSession exposes a signed 512x512 full-bleed square artwork URI and bitmap so system media widgets show the complete cover without letterbox bars or side panels."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

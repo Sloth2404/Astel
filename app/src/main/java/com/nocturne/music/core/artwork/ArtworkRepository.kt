@@ -7,8 +7,11 @@ import coil.request.ImageRequest
 import coil.size.Scale
 import coil.size.Size
 import com.nocturne.music.core.data.repository.DownloadRepository
+import com.nocturne.music.core.utils.ArtworkUtils
+import com.nocturne.music.core.utils.CropLetterboxTransformation
 import com.nocturne.music.core.utils.NocturneLog
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -16,17 +19,22 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
+import kotlin.coroutines.coroutineContext
 
 /**
  * Deterministic state of one logical artwork ([ArtworkKey]). Every UI surface observes this
@@ -102,7 +110,12 @@ class ArtworkRepository @Inject constructor(
     }
 
     /** Coalesces identical in-flight Coil fetch/decode work across validation, mini and player. */
-    private val inFlightLoads = ConcurrentHashMap<String, Deferred<android.graphics.Bitmap?>>()
+    private class SharedLoad {
+        lateinit var deferred: Deferred<android.graphics.Bitmap?>
+        val waiters = AtomicInteger(0)
+    }
+
+    private val inFlightLoads = ConcurrentHashMap<String, SharedLoad>()
 
     fun trimMemory(aggressive: Boolean) {
         if (aggressive) {
@@ -186,19 +199,31 @@ class ArtworkRepository @Inject constructor(
      */
     fun request(key: ArtworkKey?, targetPx: Int = defaultTargetPx) {
         if (key == null) return
-        val flow = flowFor(key)
         val alreadyHave = currentBitmap(key)
         val isStudioUpgraded = synchronized(states) { studioUpgradedKeys.contains(key.value) }
         if (alreadyHave != null && (isStudioUpgraded || alreadyHave.width >= targetPx)) return // good enough, done
-        scope.launch {
-            val gen = nextGeneration(key)
+
+        // Claim the generation synchronously in call order. Assigning it inside the coroutine
+        // allowed an older call to be scheduled last and overwrite a newer request's state.
+        val gen = synchronized(generations) {
+            val next = (generations[key.value] ?: 0L) + 1L
+            generations[key.value] = next
+            next
+        }
+        // Cancel the previous producer for this key; commitIfCurrent also rejects any late result.
+        synchronized(states) { inflight.remove(key.value)?.cancel() }
+
+        val job = scope.launch {
             // Tier 1: something displayable, immediately.
             if (alreadyHave == null) {
-                val base = loadBitmap(key, BASE_TIER_PX) ?: run {
-                    commitIfCurrent(key, gen) { ArtworkState.Unavailable }
+                val base = loadBitmapWithRetry(key, BASE_TIER_PX) ?: run {
+                    commitIfCurrent(key, gen) { current ->
+                        // A validated seed / upgrade may have won while the base load failed.
+                        current
+                    }
                     return@launch
                 }
-                commitIfCurrent(key, gen) { ArtworkState.Available(base) }
+                commitIfCurrent(key, gen) { current -> mergeBaseState(current, base) }
             }
             // Tier 2: same-identity enhancement toward the requested size.
             if (targetPx > BASE_TIER_PX) {
@@ -211,7 +236,7 @@ class ArtworkRepository @Inject constructor(
                         ArtworkState.Unavailable -> s
                     }
                 }
-                val hi = loadBitmap(key, targetPx)
+                val hi = loadBitmapWithRetry(key, targetPx)
                 if (hi == null) {
                     // Enhancement failed: retain whatever is on screen. Never blank, never flash.
                     commitIfCurrent(key, gen) { s ->
@@ -239,6 +264,29 @@ class ArtworkRepository @Inject constructor(
                     }
                 }
             }
+        }
+        synchronized(states) {
+            if (synchronized(generations) { generations[key.value] } == gen) {
+                inflight[key.value] = job
+            } else {
+                job.cancel()
+            }
+        }
+    }
+
+    private fun mergeBaseState(current: ArtworkState, base: android.graphics.Bitmap): ArtworkState {
+        fun existingWidth(): Int = when (current) {
+            is ArtworkState.Available -> current.bitmap.width
+            is ArtworkState.Enhancing -> current.base.width
+            is ArtworkState.HighResolutionReady -> current.bitmap.width
+            is ArtworkState.Failed -> current.retained?.width ?: 0
+            ArtworkState.Unavailable -> 0
+        }
+        if (current !is ArtworkState.Unavailable && existingWidth() >= base.width) return current
+        return when (current) {
+            is ArtworkState.Enhancing -> ArtworkState.Enhancing(base)
+            is ArtworkState.Failed -> ArtworkState.Failed(base)
+            else -> ArtworkState.Available(base)
         }
     }
 
@@ -310,22 +358,13 @@ class ArtworkRepository @Inject constructor(
     /** Cancels any in-flight enhancement for a key (e.g. its track left the queue entirely). */
     fun cancel(key: ArtworkKey?) {
         if (key == null) return
-        scope.launch {
-            mutex.withLock {
-                synchronized(states) { inflight.remove(key.value)?.cancel() }
-            }
+        synchronized(generations) {
+            generations[key.value] = (generations[key.value] ?: 0L) + 1L
         }
+        synchronized(states) { inflight.remove(key.value)?.cancel() }
     }
 
     // ── internals ────────────────────────────────────────────────────────────────────
-
-    private suspend fun nextGeneration(key: ArtworkKey): Long = mutex.withLock {
-        val next = (synchronized(generations) { generations[key.value] } ?: 0L) + 1L
-        synchronized(generations) { generations[key.value] = next }
-        // A new generation supersedes any previous request for this key.
-        synchronized(states) { inflight.remove(key.value)?.cancel() }
-        next
-    }
 
     /**
      * Commits [transform] of the current state only if no newer generation has claimed the key.
@@ -387,6 +426,65 @@ class ArtworkRepository @Inject constructor(
         }
 
     /**
+     * Bounded retry for transient network/decode failures. A missing cover stays on its previous
+     * state; a temporary failure retries once after a short delay before settling.
+     */
+    private suspend fun loadBitmapWithRetry(
+        key: ArtworkKey,
+        sidePx: Int,
+        attempts: Int = 2,
+    ): android.graphics.Bitmap? {
+        var last: android.graphics.Bitmap? = loadBitmap(key, sidePx)
+        if (last != null) return last
+        repeat(attempts.coerceAtLeast(1) - 1) { index ->
+            coroutineContext.ensureActive()
+            delay(220L * (index + 1))
+            coroutineContext.ensureActive()
+            last = loadBitmap(key, sidePx)
+            if (last != null) return last
+        }
+        return null
+    }
+
+    /**
+     * Shared widget source loader. Uses the same Coil singleton, disk cache, in-flight dedupe and
+     * bitmap pool as the rest of the app, returning SANITIZED (letterbox-stripped) software art at
+     * [targetSizePx]. Widget rendering never downloads/decodes artwork through a second path.
+     */
+    suspend fun loadWidgetArtworkSource(
+        rawUri: String,
+        targetSizePx: Int = 640,
+    ): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
+        val trimmed = rawUri.trim()
+        if (trimmed.isEmpty()) return@withContext null
+        val key = ArtworkKey.parse(trimmed)
+        val canonical = key?.value ?: trimmed
+        val size = targetSizePx.coerceIn(64, 1024)
+        val cacheKey = "widget-src|$canonical|$size"
+        val cached = bitmapPool.get(cacheKey)
+        if (cached != null && !cached.isRecycled) return@withContext cached
+
+        val ultraUrl = ArtworkUtils.getUltraArtworkUrl(trimmed) ?: trimmed
+        val raw = coalescedLoad(cacheKey, ultraUrl, size) ?: run {
+            // Fallback when the ultra tier is unavailable; Coil/DownloadRepository handles local.
+            val fallbackUrl = key?.tierUrl(size) ?: trimmed
+            if (fallbackUrl == ultraUrl) return@withContext null
+            coalescedLoad(cacheKey, fallbackUrl, size)
+        } ?: return@withContext null
+        coroutineContext.ensureActive()
+        val sanitized = runCatching {
+            CropLetterboxTransformation().transform(raw, Size.ORIGINAL)
+        }.getOrDefault(raw)
+        val result = if (sanitized === raw) {
+            raw.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+        } else {
+            sanitized.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+        }
+        bitmapPool.put(cacheKey, result)
+        result
+    }
+
+    /**
      * Shared validation loader: decodes a candidate at [sidePx] through the SAME coalesced
      * Coil path as [loadBitmap], but leaves publishing into the bitmap pool to the caller
      * after the square/aspect guard passes ([seedValidated]).
@@ -417,31 +515,37 @@ class ArtworkRepository @Inject constructor(
         sidePx: Int,
     ): android.graphics.Bitmap? {
         val requestKey = "$poolKey|$sidePx|$targetUrl"
-        val deferred = inFlightLoads.computeIfAbsent(requestKey) {
-            scope.async(Dispatchers.IO) {
-                try {
-                    loadBitmapUncached(poolKey, targetUrl, sidePx)
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    NocturneLog.w(TAG, "Artwork load failed (${e.javaClass.simpleName})")
-                    null
+        val shared = inFlightLoads.computeIfAbsent(requestKey) { key ->
+            SharedLoad().apply {
+                deferred = scope.async(Dispatchers.IO) {
+                    try {
+                        loadBitmapUncached(poolKey, targetUrl, sidePx)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        NocturneLog.w(TAG, "Artwork load failed (${e.javaClass.simpleName})")
+                        null
+                    }
+                }.also { created ->
+                    created.invokeOnCompletion { inFlightLoads.remove(key, this) }
                 }
-            }.also { created ->
-                // Keep the shared job registered until the decode actually finishes, even if one
-                // waiting caller is cancelled (another caller may still be coalesced onto it).
-                created.invokeOnCompletion { inFlightLoads.remove(requestKey, created) }
             }
         }
+        shared.waiters.incrementAndGet()
         return try {
-            deferred.await()
-        } catch (e: kotlinx.coroutines.CancellationException) {
+            shared.deferred.await()
+        } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
         } finally {
-            // Defensive against the tiny window where completion races the map insertion.
-            if (deferred.isCompleted) inFlightLoads.remove(requestKey, deferred)
+            val remaining = shared.waiters.decrementAndGet()
+            // Cancel the shared network/decode when its last interested caller goes away
+            // (e.g. a rapid skip canceled both the player and mini-player collectors).
+            if (remaining <= 0 && !shared.deferred.isCompleted) {
+                shared.deferred.cancel()
+                inFlightLoads.remove(requestKey, shared)
+            }
         }
     }
 

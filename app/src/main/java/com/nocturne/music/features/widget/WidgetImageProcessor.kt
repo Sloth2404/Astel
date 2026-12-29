@@ -1,6 +1,5 @@
 package com.nocturne.music.features.widget
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,16 +10,9 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
-import android.net.Uri
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
-import coil.size.Scale
 import com.nocturne.music.core.artwork.ArtworkBitmapCropper
-import com.nocturne.music.core.utils.CropLetterboxTransformation
+import com.nocturne.music.core.artwork.ArtworkRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * High-performance image processor for Home Screen Widgets.
@@ -30,45 +22,18 @@ import kotlinx.coroutines.withContext
  */
 object WidgetImageProcessor {
 
-    suspend fun loadArtworkBitmap(context: Context, uriString: String?, targetSizePx: Int = 500): Bitmap? {
+    /**
+     * Loads the widget source through the shared [ArtworkRepository] pipeline (same Coil singleton,
+     * disk cache, in-flight dedupe and bounded bitmap pool as the player/mini-player). The returned
+     * bitmap is already letterbox-stripped; per-widget CENTER_CROP happens afterwards.
+     */
+    suspend fun loadArtworkBitmap(
+        repository: ArtworkRepository,
+        uriString: String?,
+        targetSizePx: Int = 640,
+    ): Bitmap? {
         if (uriString.isNullOrBlank()) return null
-        return withContext(Dispatchers.IO) {
-            try {
-                // Upgrade to master Ultra HD URL (2048px source) like in-app player
-                val ultraUrl = com.nocturne.music.core.utils.ArtworkUtils.getUltraArtworkUrl(uriString) ?: uriString
-                val loader = context.imageLoader
-                fun requestFor(target: String): ImageRequest =
-                    ImageRequest.Builder(context)
-                        .data(Uri.parse(target))
-                        .size(targetSizePx, targetSizePx)
-                        .scale(Scale.FIT)
-                        .allowHardware(false) // Must be software bitmap for RemoteViews and Canvas compositing
-                        .build()
-                val primaryDrawable = (loader.execute(requestFor(ultraUrl)) as? SuccessResult)?.drawable
-                val resolvedDrawable = primaryDrawable ?: run {
-                    val localFallback = com.nocturne.music.core.data.repository.DownloadRepository.resolveLocalArtworkFallback(uriString)
-                        ?: com.nocturne.music.core.data.repository.DownloadRepository.resolveLocalArtworkFallback(ultraUrl)
-                    localFallback?.let {
-                        (loader.execute(requestFor(it)) as? SuccessResult)?.drawable
-                    }
-                }
-                val raw = (resolvedDrawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-                    ?: return@withContext null
-                // YouTube thumbnails (hqdefault/sddefault) are 4:3 frames with baked-in black
-                // letterbox bars around the real 16:9 image. Strip those bars here, before the
-                // per-widget CENTER_CROP, so the bars/side panels are never baked into widget
-                // bitmaps. The crop is non-destructive and falls back to the raw bitmap if the
-                // source has no uniform bars.
-                val sanitized = runCatching {
-                    CropLetterboxTransformation().transform(raw, coil.size.Size.ORIGINAL)
-                }.getOrDefault(raw)
-                sanitized.copy(Bitmap.Config.ARGB_8888, true)
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Exception) {
-                null
-            }
-        }
+        return repository.loadWidgetArtworkSource(uriString, targetSizePx)
     }
 
     /**
@@ -83,9 +48,15 @@ object WidgetImageProcessor {
     /**
      * Creates a circular-cropped artwork for pill/strip widgets (4x1).
      */
-    fun createCircularArtwork(source: Bitmap, targetSizePx: Int = 200): Bitmap {
+    fun createCircularArtwork(
+        source: Bitmap,
+        targetSizePx: Int = 200,
+        isCancelled: () -> Boolean = { false },
+    ): Bitmap {
+        checkCancelled(isCancelled)
         val size = targetSizePx.coerceAtLeast(1)
         val cropped = cropToAspectRatio(source, size, size)
+        checkCancelled(isCancelled)
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -107,12 +78,15 @@ object WidgetImageProcessor {
         targetWidth: Int = 500,
         targetHeight: Int = 500,
         cornerRadiusPx: Float = 0f,
+        isCancelled: () -> Boolean = { false },
     ): Bitmap {
+        checkCancelled(isCancelled)
         val width = targetWidth.coerceAtLeast(1)
         val height = targetHeight.coerceAtLeast(1)
 
         // 1. Center crop sharp source to target dimensions with anti-aliasing
         val sharp = cropToAspectRatio(source, width, height)
+        checkCancelled(isCancelled)
 
         // 2. Composite sharp artwork with a subtle bottom readability gradient
         val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -259,24 +233,31 @@ object WidgetImageProcessor {
         stops: List<WidgetBlurStop> = FOUR_BY_TWO_ELEMENTS_BLUR_STOPS,
         axis: BlurAxis = BlurAxis.VERTICAL,
         cornerRadiusPx: Float = 0f,
+        isCancelled: () -> Boolean = { false },
     ): Bitmap {
+        checkCancelled(isCancelled)
         val width = targetWidth.coerceAtLeast(1)
         val height = targetHeight.coerceAtLeast(1)
         val sortedStops = sortBlurStops(stops)
         val maxRadiusDp = sortedStops.maxOfOrNull { it.radiusDp }?.coerceAtLeast(1f) ?: 1f
 
         val sharp = cropToAspectRatio(source, width, height)
+        checkCancelled(isCancelled)
 
         // Two pre-filtered blur octaves enable silky multi-stop transitions with zero banding
         val midW = (width / 2).coerceAtLeast(16)
         val midH = (height / 2).coerceAtLeast(16)
         val midSmall = Bitmap.createScaledBitmap(sharp, midW, midH, true)
-        val midBlur = Bitmap.createScaledBitmap(fastBlur(midSmall, 8), width, height, true)
+        checkCancelled(isCancelled)
+        val midBlur = Bitmap.createScaledBitmap(fastBlur(midSmall, 8, isCancelled), width, height, true)
+        checkCancelled(isCancelled)
 
         val deepW = (width / 4).coerceAtLeast(16)
         val deepH = (height / 4).coerceAtLeast(16)
         val deepSmall = Bitmap.createScaledBitmap(sharp, deepW, deepH, true)
-        val deepBlur = Bitmap.createScaledBitmap(fastBlur(deepSmall, 11), width, height, true)
+        checkCancelled(isCancelled)
+        val deepBlur = Bitmap.createScaledBitmap(fastBlur(deepSmall, 11, isCancelled), width, height, true)
+        checkCancelled(isCancelled)
 
         val totalPixels = width * height
         val sharpPx = IntArray(totalPixels)
@@ -320,6 +301,7 @@ object WidgetImageProcessor {
         }
 
         for (y in 0 until height) {
+            if ((y and 31) == 0) checkCancelled(isCancelled)
             val rowOffset = y * width
             if (axis == BlurAxis.VERTICAL && isSharpAt[y]) {
                 System.arraycopy(sharpPx, rowOffset, outPx, rowOffset, width)
@@ -366,13 +348,22 @@ object WidgetImageProcessor {
         return rounded
     }
 
+    private inline fun checkCancelled(isCancelled: () -> Boolean) {
+        if (isCancelled()) throw CancellationException("Widget artwork render cancelled")
+    }
+
     private fun cropToAspectRatio(source: Bitmap, targetW: Int, targetH: Int): Bitmap =
         ArtworkBitmapCropper.centerCrop(source, targetW, targetH)
 
     /**
      * Fast, lightweight stack blur algorithm in pure Kotlin.
      */
-    private fun fastBlur(sentBitmap: Bitmap, radius: Int): Bitmap {
+    private fun fastBlur(
+        sentBitmap: Bitmap,
+        radius: Int,
+        isCancelled: () -> Boolean = { false },
+    ): Bitmap {
+        checkCancelled(isCancelled)
         val bitmap = sentBitmap.copy(Bitmap.Config.ARGB_8888, true)
         if (radius < 1) return bitmap
 
@@ -413,6 +404,7 @@ object WidgetImageProcessor {
         var rinsum: Int; var ginsum: Int; var binsum: Int
 
         for (yIdx in 0 until h) {
+            if ((yIdx and 15) == 0) checkCancelled(isCancelled)
             rinsum = 0; ginsum = 0; binsum = 0
             routsum = 0; goutsum = 0; boutsum = 0
             rsum = 0; gsum = 0; bsum = 0
@@ -488,6 +480,7 @@ object WidgetImageProcessor {
         }
 
         for (xIdx in 0 until w) {
+            if ((xIdx and 15) == 0) checkCancelled(isCancelled)
             rinsum = 0; ginsum = 0; binsum = 0
             routsum = 0; goutsum = 0; boutsum = 0
             rsum = 0; gsum = 0; bsum = 0

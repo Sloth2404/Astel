@@ -32,6 +32,7 @@ object WidgetPersistence {
     private const val KEY_ARTWORK_URI = "last_artwork_uri"
     private const val KEY_MEDIA_ID = "last_media_id"
     private const val KEY_GENERATION = "last_bitmap_generation"
+    private const val KEY_GENERATION_URI = "last_bitmap_generation_uri"
 
     private const val CARD_FILE_NAME = "widget_last_card.png"
     private const val CIRCLE_FILE_NAME = "widget_last_circle.png"
@@ -49,8 +50,26 @@ object WidgetPersistence {
      */
     @Volatile private var cachedBitmapsGeneration: Long = 0L
 
+    /** Artwork URI that the cached/committed bitmap generation belongs to. */
+    @Volatile private var cachedBitmapsArtworkUri: String? = null
+
     /** Artwork URI whose bitmap generation is currently queued for disk persistence. */
     @Volatile private var queuedArtworkUri: String? = null
+
+    /** Latest bitmap generation requested; obsolete queued generations are skipped on the worker. */
+    private val latestRequestedBitmapGeneration = AtomicLong(0L)
+
+    /** Clears process-local caches only; instrumentation tests wipe prefs/files separately. */
+    internal fun resetMemoryForTests() {
+        cachedCardBitmap = null
+        cachedCircleBitmap = null
+        cachedBucketBitmaps.clear()
+        memoryState = null
+        cachedBitmapsGeneration = 0L
+        cachedBitmapsArtworkUri = null
+        queuedArtworkUri = null
+        latestRequestedBitmapGeneration.set(0L)
+    }
 
     private val nextGeneration = AtomicLong(System.currentTimeMillis())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -105,7 +124,13 @@ object WidgetPersistence {
             validCircle?.let { cachedCircleBitmap = it }
             validBuckets.forEach { (bucket, bmp) -> cachedBucketBitmaps[bucket] = bmp }
             cachedBitmapsGeneration = generation
+            cachedBitmapsArtworkUri = artworkUri
             queuedArtworkUri = artworkUri
+            latestRequestedBitmapGeneration.set(generation)
+        } else if (queuedArtworkUri != artworkUri) {
+            // A metadata-only save for a different/blank artwork URI must not advertise the
+            // previous artwork as if it belonged to this state.
+            queuedArtworkUri = null
         }
 
         // applicationContext is safe to retain in the long-lived IO worker.
@@ -114,11 +139,15 @@ object WidgetPersistence {
             try {
                 val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 if (hasBitmaps) {
+                    // A newer cover render already superseded this generation; drop the stale
+                    // write instead of spending IO encoding PNGs nobody will display.
+                    if (latestRequestedBitmapGeneration.get() != generation) return@launch
                     validCard?.let { saveBitmapToFile(appContext, it, bitmapFileName(CARD_FILE_NAME, generation)) }
                     validCircle?.let { saveBitmapToFile(appContext, it, bitmapFileName(CIRCLE_FILE_NAME, generation)) }
                     validBuckets.forEach { (bucket, bmp) ->
                         saveBitmapToFile(appContext, bmp, bitmapFileName(bucket.fileName, generation))
                     }
+                    if (latestRequestedBitmapGeneration.get() != generation) return@launch
                     // Commit the new state + generation only after every file is in place.
                     prefs.edit()
                         .putString(KEY_TITLE, title)
@@ -126,17 +155,31 @@ object WidgetPersistence {
                         .putString(KEY_ARTWORK_URI, artworkUri)
                         .putString(KEY_MEDIA_ID, mediaId)
                         .putLong(KEY_GENERATION, generation)
+                        .putString(KEY_GENERATION_URI, artworkUri)
                         .commit()
                     cleanupOldBitmapFiles(appContext, generation)
                     if (cachedBitmapsGeneration == generation) queuedArtworkUri = null
                 } else {
-                    // Metadata-only update: keep whatever bitmap generation was last committed.
-                    prefs.edit()
+                    // Metadata-only update: keep the existing bitmap generation ONLY if it was
+                    // rendered for the same artwork URI. A URI change without new bitmaps clears
+                    // the generation, preventing old cover files being paired with a new track.
+                    val existingGeneration = prefs.getLong(KEY_GENERATION, 0L)
+                    val generationUri = prefs.getString(KEY_GENERATION_URI, null)
+                    val sameArtwork = existingGeneration > 0L &&
+                        !artworkUri.isNullOrBlank() &&
+                        generationUri == artworkUri
+                    val editor = prefs.edit()
                         .putString(KEY_TITLE, title)
                         .putString(KEY_ARTIST, artist)
                         .putString(KEY_ARTWORK_URI, artworkUri)
                         .putString(KEY_MEDIA_ID, mediaId)
-                        .apply()
+                    if (sameArtwork) {
+                        editor.putLong(KEY_GENERATION, existingGeneration)
+                            .putString(KEY_GENERATION_URI, artworkUri)
+                    } else {
+                        editor.putLong(KEY_GENERATION, 0L).remove(KEY_GENERATION_URI)
+                    }
+                    editor.apply()
                 }
             } catch (e: Exception) {
                 if (hasBitmaps && cachedBitmapsGeneration == generation) queuedArtworkUri = null
@@ -167,6 +210,8 @@ object WidgetPersistence {
         if (committed.artworkUri != artworkUri) return false
         val generation = prefs.getLong(KEY_GENERATION, 0L)
         if (generation <= 0L) return false
+        val generationUri = prefs.getString(KEY_GENERATION_URI, null) ?: return false
+        if (generationUri != artworkUri) return false
         val dir = context.filesDir
         val circle = File(dir, bitmapFileName(CIRCLE_FILE_NAME, generation))
         if (!circle.isFile || circle.length() == 0L) return false
@@ -185,9 +230,6 @@ object WidgetPersistence {
         return PersistedState(title, artist, artworkUri, mediaId)
     }
 
-    private fun committedGeneration(context: Context): Long =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(KEY_GENERATION, 0L)
-
     /**
      * Loads a bitmap for the committed generation, but only if the committed state belongs to
      * [expectedArtworkUri]. Passing null skips the URI check (legacy callers).
@@ -199,11 +241,21 @@ object WidgetPersistence {
         expectedArtworkUri: String?,
         onDecoded: (Bitmap) -> Unit,
     ): Bitmap? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val committed = readCommittedState(context) ?: return null
         if (expectedArtworkUri != null && committed.artworkUri != expectedArtworkUri) return null
 
-        val generation = committedGeneration(context)
-        cached?.takeIf { !it.isRecycled && cachedBitmapsGeneration == generation }?.let { return it }
+        val generation = prefs.getLong(KEY_GENERATION, 0L)
+        if (expectedArtworkUri != null) {
+            if (generation <= 0L) return null
+            val generationUri = prefs.getString(KEY_GENERATION_URI, null) ?: return null
+            if (generationUri != expectedArtworkUri) return null
+        }
+        cached?.takeIf {
+            !it.isRecycled &&
+                cachedBitmapsGeneration == generation &&
+                (expectedArtworkUri == null || cachedBitmapsArtworkUri == expectedArtworkUri)
+        }?.let { return it }
 
         val file = File(context.filesDir, bitmapFileName(baseFileName, generation))
         if (!file.exists() || file.length() == 0L) return null
@@ -216,6 +268,7 @@ object WidgetPersistence {
         // saveState() must not be overwritten by a late decode of an older file.
         if (cachedBitmapsGeneration == generation || cachedBitmapsGeneration == 0L) {
             cachedBitmapsGeneration = generation
+            cachedBitmapsArtworkUri = committed.artworkUri
             onDecoded(decoded)
         }
         return decoded

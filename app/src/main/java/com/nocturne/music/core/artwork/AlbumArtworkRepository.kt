@@ -241,6 +241,16 @@ class AlbumArtworkRepository @Inject constructor(
         return synchronized(lock) { entryFor(query).observable }
     }
 
+    private fun cancelEntryIfNotTargetLocked(key: String, protectedKey: String? = null) {
+        if (key == currentTargetKey || key == protectedKey) return
+        if (key == neighborTargetKeys[0] || key == neighborTargetKeys[1]) return
+        val entry = entries[key] ?: return
+        if (entry.job?.isActive == true) {
+            entry.job?.cancel()
+            entry.job = null
+        }
+    }
+
     /**
      * Current track. Starts immediately on the first call so opening Now Playing / starting a
      * track resolves right away, but coalesces a burst of very rapid skips into the last track
@@ -251,6 +261,12 @@ class AlbumArtworkRepository @Inject constructor(
         val key = query.cacheKey()
         val entry = synchronized(lock) { entryFor(query) }
         synchronized(lock) {
+            // Cancel the previous current track's in-flight resolve when superseded so rapid
+            // skips cannot queue obsolete catalog lookups ahead of the latest track.
+            val previousTarget = currentTargetKey
+            if (previousTarget != null && previousTarget != key) {
+                cancelEntryIfNotTargetLocked(previousTarget, protectedKey = key)
+            }
             if (isSettled(entry)) {
                 if (currentTargetKey != key) {
                     currentTargetKey = key
@@ -307,19 +323,25 @@ class AlbumArtworkRepository @Inject constructor(
 
     private fun enqueueNeighbor(query: Query?, slot: Int, delayMs: Long) {
         synchronized(lock) {
+            val previousKey = neighborTargetKeys[slot]
             if (query == null) {
                 neighborTargetKeys[slot] = null
                 neighborPrefetchJobs[slot]?.cancel()
                 neighborPrefetchJobs[slot] = null
+                previousKey?.let { cancelEntryIfNotTargetLocked(it) }
                 return
             }
             val key = query.cacheKey()
             val entry = entryFor(query)
+            if (previousKey != null && previousKey != key) {
+                cancelEntryIfNotTargetLocked(previousKey, protectedKey = key)
+            }
             if (isSettled(entry)) {
                 if (neighborTargetKeys[slot] == key) {
                     neighborPrefetchJobs[slot]?.cancel()
                     neighborPrefetchJobs[slot] = null
                 }
+                neighborTargetKeys[slot] = key
                 return
             }
             if (neighborTargetKeys[slot] == key && neighborPrefetchJobs[slot]?.isActive == true) return
@@ -648,7 +670,7 @@ internal fun albumArtworkQueryFor(
         ?: uri.queryValue("l")
         ?: ""
     val rawArtwork = artworkUriOverride?.trim()?.takeIf { it.isNotEmpty() }
-        ?: metadata?.artworkUri?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        ?: metadata?.originalArtworkUriString()?.trim()?.takeIf { it.isNotEmpty() }
     val metadataDuration = metadata?.durationMs?.takeIf { it > 0L } ?: 0L
     val uriDuration = uri.queryValue("d")?.toLongOrNull()?.takeIf { it > 0L }?.times(1000L) ?: 0L
     val durationMs = durationMsOverride.takeIf { it > 0L }
