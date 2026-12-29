@@ -79,38 +79,10 @@ class HomeEditorialComposerTest {
     )
 
     @Test
-    fun `greeting period covers all 24 hours and greeting is personalised with first name only`() {
-        assertEquals(HomeGreetingPeriod.NIGHT, homeGreetingPeriod(0))
-        assertEquals(HomeGreetingPeriod.NIGHT, homeGreetingPeriod(4))
-        assertEquals(HomeGreetingPeriod.MORNING, homeGreetingPeriod(5))
-        assertEquals(HomeGreetingPeriod.MORNING, homeGreetingPeriod(11))
-        assertEquals(HomeGreetingPeriod.AFTERNOON, homeGreetingPeriod(12))
-        assertEquals(HomeGreetingPeriod.AFTERNOON, homeGreetingPeriod(16))
-        assertEquals(HomeGreetingPeriod.EVENING, homeGreetingPeriod(17))
-        assertEquals(HomeGreetingPeriod.EVENING, homeGreetingPeriod(21))
-        assertEquals(HomeGreetingPeriod.NIGHT, homeGreetingPeriod(22))
-
-        val named = buildHomeGreeting(20, "Alex Rivera")
-        assertEquals("Good evening, Alex", named.title)
-        assertEquals(HomeGreetingPeriod.EVENING, named.period)
-
-        val plain = buildHomeGreeting(9, null)
-        assertEquals("Good morning", plain.title)
-
-        val emailLike = buildHomeGreeting(13, "someone@example.com")
-        assertEquals("Good afternoon", emailLike.title)
-
-        val tooLong = buildHomeGreeting(23, "Abcdefghijklmnopqrstuvwxyz")
-        assertEquals("Good night", tooLong.title)
-        assertTrue(tooLong.subtitle.isNotBlank())
-    }
-
-    @Test
     fun `hot picks prefers quick picks and removes duplicate keys and collection types`() {
         val shelves = listOf(
             shelf(
                 id = "shelf_quick_picks",
-                subtitle = "Fresh evening picks · The Weeknd",
                 tracks = listOf(
                     track("a1", title = "Blinding Lights", artist = "The Weeknd"),
                     track("a2", title = "Blinding Lights (Official Video)", artist = "The Weeknd"),
@@ -126,8 +98,7 @@ class HomeEditorialComposerTest {
 
         val picks = editorial.hotPicks
         assertNotNull(picks)
-        assertEquals("Fresh evening picks", picks!!.subtitle)
-        assertEquals(listOf("a1", "a3"), picks.tracks.map { it.videoId })
+        assertEquals(listOf("a1", "a3"), picks!!.tracks.map { it.videoId })
     }
 
     @Test
@@ -139,12 +110,11 @@ class HomeEditorialComposerTest {
 
         val withMoodAndRemote = listOf(
             shelf(id = "shelf_listen_again", tracks = listOf(track("h1"))),
-            shelf(id = "shelf_remote_0", subtitle = "Charts", tracks = listOf(track("r1"), track("r2"))),
+            shelf(id = "shelf_remote_0", tracks = listOf(track("r1"), track("r2"))),
         )
         val picks = HomeEditorialComposer.compose(withMoodAndRemote, emptyList(), emptyList(), emptyList()).hotPicks
         assertNotNull(picks)
         assertEquals(listOf("r1", "r2"), picks!!.tracks.map { it.videoId })
-        assertEquals("Charts", picks.subtitle)
     }
 
     @Test

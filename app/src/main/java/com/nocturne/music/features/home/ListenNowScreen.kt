@@ -64,7 +64,6 @@ import com.nocturne.music.core.music.SearchResult
 import com.nocturne.music.core.utils.landscapeSafeHorizontalPadding
 import com.nocturne.music.features.home.domain.model.HomeTrack
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 private fun HomeTrack.toSearchResult(): SearchResult = SearchResult(
     videoId = videoId,
@@ -109,11 +108,6 @@ fun ListenNowScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var actionTrack by remember { mutableStateOf<HomeTrack?>(null) }
     val seenSections = remember { mutableSetOf<String>() }
-
-    val hourOfDay = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val greeting = remember(hourOfDay, account?.name) {
-        buildHomeGreeting(hourOfDay, account?.name)
-    }
 
     val isRefreshing = uiState is AdvancedHomeUiState.Loading ||
         (uiState as? AdvancedHomeUiState.CachedDataSuccess)?.isFetchingFresh == true
@@ -226,8 +220,7 @@ fun ListenNowScreen(
             contentPadding = PaddingValues(top = 8.dp, bottom = 212.dp),
         ) {
             item(key = "home_header") {
-                HomeGreetingHeader(
-                    greeting = greeting,
+                HomeHeader(
                     avatarUrl = account?.avatarUrl,
                     onProfileClick = onProfileClick,
                 )

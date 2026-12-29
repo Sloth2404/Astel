@@ -1,22 +1,22 @@
 {
-  "versionCode": 55,
-  "versionName": "1.8.46",
-  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.46/Astel-v1.8.46-release.apk",
+  "versionCode": 56,
+  "versionName": "1.8.47",
+  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.47/Astel-v1.8.47-release.apk",
   "size": "64.2 MB",
   "releaseDate": "29 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Meet Astel",
-      "description": "Nocturne is now Astel. The moon-and-equalizer mark has been replaced by the new shooting-star identity across the launcher icon, adaptive and themed icons, notification icon, cold-start splash screen, About screen and default update banner. All visible Nocturne branding in the app, Settings, Radio, History, notifications and project documentation now reads Astel."
+      "title": "Cleaner Home header",
+      "description": "The time-of-day greeting and its subtitle have been replaced by a single Home heading beside the profile avatar. Home now opens with a quieter, more compact editorial title that matches the other tabs."
     },
     {
-      "title": "Seamless upgrade, nothing lost",
-      "description": "The application ID, package, signing key, OAuth scheme, databases, preferences and repository/updater channel are unchanged, so Astel installs in place over Nocturne with history, settings, playlists and downloaded tracks intact. New downloads use the Astel Music folder while older Nocturne Music downloads remain playable, and a previously saved lyrics style is carried over as Astel Style."
+      "title": "Subtitle-free Hot Picks",
+      "description": "Hot Picks for You now appears as a clean section title without the secondary picks line underneath, letting the featured artwork carry the section. Recently Played, Made for You, Favourite Artists, Albums You Might Like and Continue Listening are unchanged."
     },
     {
-      "title": "The same player underneath",
-      "description": "Playback, Media3 streaming, the editorial Home feed, Now Playing, lyrics, widgets, Android Auto and the other tabs are untouched. The update banner cache refreshes automatically after the upgrade, and the README and Preview screenshots have been refreshed with the Astel branding."
+      "title": "Everything else stays the same",
+      "description": "Playback, Media3 streaming, Now Playing, lyrics, downloads, widgets, settings and the Astel branding from v1.8.46 are untouched. The Preview screenshots for the dark and Paper themes were refreshed with the new Home header."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

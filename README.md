@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.46** (`versionCode 55`) · Package: `com.nocturne.music`
+Current release: **v1.8.47** (`versionCode 56`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -50,8 +50,8 @@ Monochrome. All third-party trademarks belong to their respective owners.
 
 ### Editorial interface
 
-- **Listen Now:** minimalist editorial Home built from real listening data: a time-of-day
-  greeting, **Hot Picks for You**, **Recently Played**, **Made for You**, **Favourite Artists**,
+- **Listen Now:** minimalist editorial Home built from real listening data: a clean **Home**
+  heading, **Hot Picks for You**, **Recently Played**, **Made for You**, **Favourite Artists**,
   **Albums You Might Like** and a compact **Continue Listening** card. Mixed featured, square-card
   and circular-carousel layouts, borderless 1:1 artwork, pull-to-refresh, offline downloads,
   press-and-hold quick actions, and an offline/empty fallback for new profiles.
@@ -220,6 +220,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/ARTIST_BLUR_SCROLL_V1.8.44.md`](docs/ARTIST_BLUR_SCROLL_V1.8.44.md) — scroll-driven artist hero blur transition
 - [`docs/HOME_EDITORIAL_V1.8.45.md`](docs/HOME_EDITORIAL_V1.8.45.md) — editorial Listen Now (Home) redesign
 - [`docs/ASTEL_REBRAND_V1.8.46.md`](docs/ASTEL_REBRAND_V1.8.46.md) — Astel rebrand: shooting-star identity, icons, splash and branding
+- [`docs/HOME_HEADER_V1.8.47.md`](docs/HOME_HEADER_V1.8.47.md) — cleaner Home heading and subtitle-free Hot Picks shelf
 
 ## License
 

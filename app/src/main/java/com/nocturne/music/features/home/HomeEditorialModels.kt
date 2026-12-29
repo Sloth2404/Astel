@@ -9,19 +9,8 @@ import com.nocturne.music.core.utils.TrackNormalizer
 import com.nocturne.music.features.home.domain.model.HomeShelf
 import com.nocturne.music.features.home.domain.model.HomeTrack
 
-/** Time-of-day buckets used by the Home greeting. */
-enum class HomeGreetingPeriod { MORNING, AFTERNOON, EVENING, NIGHT }
-
-@Immutable
-data class HomeGreeting(
-    val title: String,
-    val subtitle: String,
-    val period: HomeGreetingPeriod,
-)
-
 @Immutable
 data class HomeHotPicks(
-    val subtitle: String,
     val tracks: List<HomeTrack>,
 )
 
@@ -94,40 +83,6 @@ data class HomeCollectionSnapshot(
     val artworkUrl: String = "",
     val lastPlayedTimestamp: Long = 0L,
 )
-
-fun homeGreetingPeriod(hourOfDay: Int): HomeGreetingPeriod =
-    when (hourOfDay.mod(24)) {
-        in 5..11 -> HomeGreetingPeriod.MORNING
-        in 12..16 -> HomeGreetingPeriod.AFTERNOON
-        in 17..21 -> HomeGreetingPeriod.EVENING
-        else -> HomeGreetingPeriod.NIGHT
-    }
-
-/** Builds the compact personalised heading from the local hour and optional account name. */
-fun buildHomeGreeting(hourOfDay: Int, displayName: String?): HomeGreeting {
-    val period = homeGreetingPeriod(hourOfDay)
-    val salutation = when (period) {
-        HomeGreetingPeriod.MORNING -> "Good morning"
-        HomeGreetingPeriod.AFTERNOON -> "Good afternoon"
-        HomeGreetingPeriod.EVENING -> "Good evening"
-        HomeGreetingPeriod.NIGHT -> "Good night"
-    }
-    val firstName = displayName
-        ?.trim()
-        ?.substringBefore(" ")
-        ?.takeIf { it.isNotBlank() && !it.contains("@") && it.length <= 18 }
-    val subtitle = when (period) {
-        HomeGreetingPeriod.MORNING -> "Fresh picks to start your day"
-        HomeGreetingPeriod.AFTERNOON -> "Your soundtrack for the afternoon"
-        HomeGreetingPeriod.EVENING -> "Unwind with picks made for you"
-        HomeGreetingPeriod.NIGHT -> "Late-night listening, picked for you"
-    }
-    return HomeGreeting(
-        title = if (firstName != null) "$salutation, $firstName" else salutation,
-        subtitle = subtitle,
-        period = period,
-    )
-}
 
 private val HOME_SMALL_ARTWORK_SUFFIX = Regex("""([=-])w(\d+)-h(\d+)""")
 private val YT_THUMB_PATH = Regex("""/vi(?:/|_webp/)([A-Za-z0-9_-]{11})/""")
@@ -290,12 +245,7 @@ object HomeEditorialComposer {
             .filter { seenKeys.add(TrackNormalizer.createTrackKey(it.title, it.artist)) }
             .take(MAX_HOT_PICKS)
         if (picks.isEmpty()) return null
-        return HomeHotPicks(
-            // Feed subtitles sometimes append the seed artist after " · "; keep the clean lead-in.
-            subtitle = source.subtitle.substringBefore(" · ").trim()
-                .ifBlank { "Fresh picks tuned to your listening" },
-            tracks = picks,
-        )
+        return HomeHotPicks(tracks = picks)
     }
 
     private fun composeRecentlyPlayed(

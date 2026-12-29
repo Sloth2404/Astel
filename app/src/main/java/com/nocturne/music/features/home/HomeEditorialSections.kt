@@ -67,10 +67,9 @@ import kotlinx.coroutines.flow.StateFlow
 /** Rounded square corners used by the large featured cards. */
 private val HomeFeaturedShape = RoundedCornerShape(16.dp)
 
-/** Compact heading with the time-of-day greeting and the profile avatar shortcut. */
+/** Clean Home heading with the profile avatar shortcut. */
 @Composable
-internal fun HomeGreetingHeader(
-    greeting: HomeGreeting,
+internal fun HomeHeader(
     avatarUrl: String?,
     onProfileClick: () -> Unit,
 ) {
@@ -81,25 +80,17 @@ internal fun HomeGreetingHeader(
             .padding(top = 10.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = greeting.title,
-                style = EditorialType.pageTitle.copy(
-                    fontSize = 29.sp,
-                    lineHeight = 34.sp,
-                    letterSpacing = (-0.6).sp,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = greeting.subtitle,
-                style = EditorialType.cardSubtitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = "Home",
+            style = EditorialType.pageTitle.copy(
+                fontSize = 29.sp,
+                lineHeight = 34.sp,
+                letterSpacing = (-0.6).sp,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Spacer(Modifier.width(12.dp))
         Box(
             modifier = Modifier
@@ -150,10 +141,7 @@ internal fun HomeHotPicksSection(
     onTrackLongClick: (HomeTrack) -> Unit,
 ) {
     Column {
-        EditorialSectionHeader(
-            title = "Hot Picks for You",
-            subtitle = picks.subtitle.takeIf { it.isNotBlank() },
-        )
+        EditorialSectionHeader(title = "Hot Picks for You")
         Spacer(Modifier.height(14.dp))
         LazyRow(
             state = rememberLazyListState(),
