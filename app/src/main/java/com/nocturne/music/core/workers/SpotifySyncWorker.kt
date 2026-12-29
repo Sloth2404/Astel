@@ -49,8 +49,7 @@ class SpotifySyncWorker(
             .setOngoing(true)
             .setProgress(0, 0, true)
             .build()
-        return androidx.work.ForegroundInfo(id.hashCode() or 1, notification,
-            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        return androidx.work.ForegroundInfo(id.hashCode() or 1, notification)
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {

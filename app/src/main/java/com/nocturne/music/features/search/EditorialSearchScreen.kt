@@ -1,7 +1,8 @@
 package com.nocturne.music.features.search
 
-import android.Manifest
-import android.content.pm.PackageManager
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -76,7 +77,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nocturne.music.core.components.editorial.EditorialArtwork
@@ -165,13 +165,19 @@ fun EditorialSearchScreen(
         }
     }
 
-    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            voiceSearchManager.startListening()
-        } else {
-            scope.launch { snackbarHostState.showSnackbar("Microphone permission is required for voice search.") }
+    val voiceSearchLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        if (activityResult.resultCode == Activity.RESULT_OK) {
+            val resultText = activityResult.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!resultText.isNullOrBlank()) {
+                searchQuery = resultText
+                viewModel.performSearch(resultText)
+                focusManager.clearFocus()
+            }
         }
     }
 
@@ -180,12 +186,14 @@ fun EditorialSearchScreen(
             is VoiceSearchState.Listening -> voiceSearchManager.stopListening()
             is VoiceSearchState.Processing -> Unit
             else -> {
-                val granted = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.RECORD_AUDIO,
-                ) == PackageManager.PERMISSION_GRANTED
-                if (granted) voiceSearchManager.startListening()
-                else recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                }
+                try {
+                    voiceSearchLauncher.launch(intent)
+                } catch (_: Exception) {
+                    scope.launch { snackbarHostState.showSnackbar("Voice search is not available on this device.") }
+                }
             }
         }
     }

@@ -229,3 +229,12 @@ Astel is free software: you can redistribute it and/or modify it under the terms
 the License, or (at your option) any later version** (GPLv3). See [`LICENSE`](LICENSE) for the
 full license text. Required upstream and third-party notices are preserved in
 [`FORK_NOTICE.md`](FORK_NOTICE.md) and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+
+## ⚠️ Google Play Protect Warning
+
+Because Nocturne is distributed outside the Google Play Store, Google Play Protect may show an "App scan recommended" warning when you install it. This is normal and the app is safe.
+
+How to install:
+1. When the warning appears, tap Scan app and wait for it to finish.
+2. Once it says "No harmful apps found," tap Install anyway.
+3. The warning will not appear again for this version.

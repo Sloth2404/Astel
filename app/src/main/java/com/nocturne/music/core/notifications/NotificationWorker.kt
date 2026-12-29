@@ -28,15 +28,7 @@ class NotificationWorker(
             .setSilent(true)
             .setOngoing(true)
             .build()
-        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            androidx.work.ForegroundInfo(
-                id.hashCode() or 1,
-                notification,
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            androidx.work.ForegroundInfo(id.hashCode() or 1, notification)
-        }
+        return androidx.work.ForegroundInfo(id.hashCode() or 1, notification)
     }
 
     override suspend fun doWork(): Result {
