@@ -27,17 +27,14 @@ Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 ## Project ownership & credits
 
 - **Owner and developer:** [Sloth2404](https://github.com/Sloth2404) ([@Sloth2404](https://github.com/Sloth2404)).
-- **Upstream GPLv3 attribution:** Nocturne is a modified version of the GPLv3-licensed
-  **Obsidian Music** project by [Varun7009](https://github.com/Varun7009) and contributors.
-  This attribution is retained to satisfy the GNU GPLv3 and does not imply that upstream
-  authors are current maintainers or contributors to Nocturne. See [`FORK_NOTICE.md`](FORK_NOTICE.md).
 - **Third-party components:** Libraries, native codecs, fonts and design references keep their
   required notices in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and under
   [`licenses/`](licenses).
-- **License:** GNU General Public License v3.0 — see [`LICENSE`](LICENSE).
+- **License:** GNU General Public License v3.0 — see [`LICENSE`](LICENSE) and
+  [`FORK_NOTICE.md`](FORK_NOTICE.md).
 
-Nocturne is not affiliated with or endorsed by YouTube, Google, Spotify, JioSaavn, Apple,
-Monochrome, or the upstream authors. All third-party trademarks belong to their respective owners.
+Nocturne is not affiliated with or endorsed by YouTube, Google, Spotify, JioSaavn, Apple, or
+Monochrome. All third-party trademarks belong to their respective owners.
 
 ## Features
 

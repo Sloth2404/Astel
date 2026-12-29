@@ -5,13 +5,11 @@ algorithms. The notices below summarize the third-party components present in th
 and build configuration. Full license texts are retained in the repository and in dependency
 artifacts as required.
 
-## 0. Upstream project
+## 0. GPLv3 components
 
-- **Obsidian Music** — GPLv3-licensed Android music player by Varun7009 and contributors
-  (<https://github.com/Varun7009/Obsidian-Music>). Nocturne is a modified version; see
-  [`FORK_NOTICE.md`](FORK_NOTICE.md) and [`LICENSE`](LICENSE). GPLv3 requires preservation of
-  the license and appropriate copyright/attribution notices; the upstream project is not
-  affiliated with Nocturne.
+- Nocturne is distributed under the **GNU General Public License v3.0**; see [`LICENSE`](LICENSE)
+  and [`FORK_NOTICE.md`](FORK_NOTICE.md). Other GPLv3-licensed components used by the project
+  retain their notices below and in their respective source files.
 
 ## 1. Native codecs
 
