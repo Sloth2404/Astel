@@ -207,7 +207,7 @@ fun AboutScreen(
             AboutActionRow(
                 icon = Icons.Rounded.Star,
                 title = "Astel Music (GPLv3)",
-                onClick = { uriHandler.openUri("https://github.com/Sloth2404/Nocturne") }
+                onClick = { uriHandler.openUri("https://github.com/Sloth2404/Astel") }
             )
 
             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))

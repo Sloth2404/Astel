@@ -90,7 +90,8 @@ renamed even though they contain the former name:
 - Room database (`nocturne_db`), SharedPreferences names, notification channel IDs, artwork/media
   IDs, update temp-file prefix, native FLAC library `libnocturne_flac.so`.
 - GitHub repository slug `Sloth2404/Nocturne` — required by the existing in-app updater and for
-  release/download links.
+  release/download links. *(Update, v1.8.48: the repository was renamed to `Sloth2404/Astel` and
+  the in-app updater now points to the new slug.)*
 - Internal theme style name `Theme.Nocturne`, logs tags, protocol User-Agent strings and
   `c=Nocturne` add-on query parameters are non-visible technical identifiers and are unchanged.
 

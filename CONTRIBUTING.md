@@ -3,7 +3,7 @@
 Thank you for contributing to Astel Music. Follow these guidelines to ensure an efficient development and review process.
 
 ## Proposing Contributions
-- Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on [GitHub](https://github.com/Sloth2404/Nocturne/issues) to outline your proposal.
+- Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on [GitHub](https://github.com/Sloth2404/Astel/issues) to outline your proposal.
 - Straightforward bug fixes, documentation improvements, or minor corrections can be submitted directly as a Pull Request.
 
 ## Branch and Pull Request Workflow

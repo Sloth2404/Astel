@@ -9,15 +9,16 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.47** (`versionCode 56`) · Package: `com.nocturne.music`
+Current release: **v1.8.48** (`versionCode 57`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
 > splash screen, About/banner artwork and all user-facing branding now use the Astel name and
 > shooting-star identity. The application ID / namespace (`com.nocturne.music`), signing key,
-> OAuth redirect scheme, database/preference names, legacy download folder and repository slug
-> are deliberately unchanged so existing installations update in place and keep their settings,
-> downloads, playback state and in-app updates.
+> OAuth redirect scheme, database/preference names and legacy download folder are deliberately
+> unchanged so existing installations update in place and keep their settings, downloads and
+> playback state. The GitHub repository was renamed to **`Sloth2404/Astel`** in v1.8.48 and the
+> in-app updater now targets that repository (GitHub redirects the old `Nocturne` URLs).
 
 ## Screenshots
 
@@ -221,6 +222,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/HOME_EDITORIAL_V1.8.45.md`](docs/HOME_EDITORIAL_V1.8.45.md) — editorial Listen Now (Home) redesign
 - [`docs/ASTEL_REBRAND_V1.8.46.md`](docs/ASTEL_REBRAND_V1.8.46.md) — Astel rebrand: shooting-star identity, icons, splash and branding
 - [`docs/HOME_HEADER_V1.8.47.md`](docs/HOME_HEADER_V1.8.47.md) — cleaner Home heading and subtitle-free Hot Picks shelf
+- [`docs/REPO_RENAME_V1.8.48.md`](docs/REPO_RENAME_V1.8.48.md) — GitHub repository renamed to `Sloth2404/Astel` (updater, links and release URLs updated)
 
 ## License
 

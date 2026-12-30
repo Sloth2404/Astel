@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Astel Music ships regular updates, so only the latest release receives security fixes. If you are on an older build, update from the [Releases](https://github.com/Sloth2404/Nocturne/releases) page before reporting.
+Astel Music ships regular updates, so only the latest release receives security fixes. If you are on an older build, update from the [Releases](https://github.com/Sloth2404/Astel/releases) page before reporting.
 
 | Version | Supported |
 |---|---|

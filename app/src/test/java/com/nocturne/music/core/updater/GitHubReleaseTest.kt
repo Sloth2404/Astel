@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * The in-app "Check Update" flow now reads the latest published release from GitHub Releases
- * (`Sloth2404/Nocturne`). These tests lock parsing, asset selection, version comparison,
+ * (`Sloth2404/Astel`). These tests lock parsing, asset selection, version comparison,
  * release-note cleanup and checksum extraction.
  */
 class GitHubReleaseTest {
@@ -21,7 +21,7 @@ class GitHubReleaseTest {
         draft: Boolean = false,
         prerelease: Boolean = false,
         digestValue: String? = "sha256:$releaseDigest",
-        releaseUrl: String? = "https://github.com/Sloth2404/Nocturne/releases/download/v1.7.0/Nocturne-v1.7.0-release.apk",
+        releaseUrl: String? = "https://github.com/Sloth2404/Astel/releases/download/v1.7.0/Astel-v1.7.0-release.apk",
         includeApk: Boolean = true,
         includeDebug: Boolean = true,
         includeChecksumAsset: Boolean = true,
@@ -29,15 +29,15 @@ class GitHubReleaseTest {
         val assets = mutableListOf<String>()
         if (includeApk) {
             if (includeDebug) {
-                assets += """{"name":"Nocturne-v1.7.0-debug.apk","size":81453581,"digest":"sha256:$debugDigest","content_type":"application/vnd.android.package-archive","browser_download_url":"https://github.com/Sloth2404/Nocturne/releases/download/v1.7.0/Nocturne-v1.7.0-debug.apk"}"""
+                assets += """{"name":"Astel-v1.7.0-debug.apk","size":81453581,"digest":"sha256:$debugDigest","content_type":"application/vnd.android.package-archive","browser_download_url":"https://github.com/Sloth2404/Astel/releases/download/v1.7.0/Astel-v1.7.0-debug.apk"}"""
             }
-            assets += """{"name":"Nocturne-v1.7.0-release.apk","size":67635177,"digest":${if (digestValue == null) "null" else "\"$digestValue\""},"content_type":"application/vnd.android.package-archive","browser_download_url":${if (releaseUrl == null) "null" else "\"$releaseUrl\""}}"""
+            assets += """{"name":"Astel-v1.7.0-release.apk","size":67635177,"digest":${if (digestValue == null) "null" else "\"$digestValue\""},"content_type":"application/vnd.android.package-archive","browser_download_url":${if (releaseUrl == null) "null" else "\"$releaseUrl\""}}"""
         }
         if (includeChecksumAsset) {
-            assets += """{"name":"SHA256SUMS.txt","size":186,"digest":"sha256:181060820b90d6659b2efe280c97323c1d8074a9c1edc9f237847af964ec2c4b","content_type":"text/plain; charset=utf-8","browser_download_url":"https://github.com/Sloth2404/Nocturne/releases/download/v1.7.0/SHA256SUMS.txt"}"""
+            assets += """{"name":"SHA256SUMS.txt","size":186,"digest":"sha256:181060820b90d6659b2efe280c97323c1d8074a9c1edc9f237847af964ec2c4b","content_type":"text/plain; charset=utf-8","browser_download_url":"https://github.com/Sloth2404/Astel/releases/download/v1.7.0/SHA256SUMS.txt"}"""
         }
-        val body = "## Nocturne v1.7.0\\n\\nNocturne is a GPLv3 open-source music player.\\n\\n### Highlights\\n\\n- **Smart update checks:** fetches releases from GitHub.\\n- **Contained artwork:** covers are never cropped.\\n\\n| File | Size |\\n|---|---|\\n| `Nocturne-v1.7.0-release.apk` | 64.5 MiB |\\n\\n---\\n"
-        return """{"tag_name":${if (tag == null) "null" else "\"$tag\""},"name":"Nocturne v1.7.0","body":"$body","html_url":"https://github.com/Sloth2404/Nocturne/releases/tag/v1.7.0","published_at":"2026-12-25T17:06:16Z","draft":$draft,"prerelease":$prerelease,"assets":[${assets.joinToString(",")}]}"""
+        val body = "## Astel v1.7.0\\n\\nAstel is a GPLv3 open-source music player.\\n\\n### Highlights\\n\\n- **Smart update checks:** fetches releases from GitHub.\\n- **Contained artwork:** covers are never cropped.\\n\\n| File | Size |\\n|---|---|\\n| `Astel-v1.7.0-release.apk` | 64.5 MiB |\\n\\n---\\n"
+        return """{"tag_name":${if (tag == null) "null" else "\"$tag\""},"name":"Astel v1.7.0","body":"$body","html_url":"https://github.com/Sloth2404/Astel/releases/tag/v1.7.0","published_at":"2026-12-25T17:06:16Z","draft":$draft,"prerelease":$prerelease,"assets":[${assets.joinToString(",")}]}"""
     }
 
     @Test
@@ -49,16 +49,16 @@ class GitHubReleaseTest {
         // GitHub releases do not expose the Android versionCode; the download validator checks
         // the APK's own manifest instead.
         assertEquals(0, info.versionCode)
-        assertEquals("Nocturne-v1.7.0-release.apk", parsed.apkAssetName)
+        assertEquals("Astel-v1.7.0-release.apk", parsed.apkAssetName)
         assertEquals(
-            "https://github.com/Sloth2404/Nocturne/releases/download/v1.7.0/Nocturne-v1.7.0-release.apk",
+            "https://github.com/Sloth2404/Astel/releases/download/v1.7.0/Astel-v1.7.0-release.apk",
             info.downloadUrl,
         )
         assertEquals(releaseDigest, info.sha256)
         assertEquals("64.5 MB", info.size)
         assertEquals("25 December 2026", info.releaseDate)
         assertEquals(
-            "https://github.com/Sloth2404/Nocturne/releases/download/v1.7.0/SHA256SUMS.txt",
+            "https://github.com/Sloth2404/Astel/releases/download/v1.7.0/SHA256SUMS.txt",
             parsed.fallbackChecksumUrl,
         )
         assertNull(info.bannerUrl)
@@ -75,7 +75,7 @@ class GitHubReleaseTest {
         assertFalse(notes.contains("](http"))
         assertFalse(notes.contains("| File |"))
         assertFalse(notes.contains("|---|"))
-        assertTrue(notes.contains("Nocturne is a GPLv3 open-source music player"))
+        assertTrue(notes.contains("Astel is a GPLv3 open-source music player"))
         assertTrue(notes.contains("Smart update checks"))
         assertTrue(notes.contains("Highlights"))
 
@@ -91,11 +91,11 @@ class GitHubReleaseTest {
             "tag_name":"v1.7.1","draft":false,"prerelease":false,
             "published_at":"2026-12-26T10:00:00Z",
             "assets":[
-                {"name":"Nocturne-v1.7.1-debug.apk","size":1000,"browser_download_url":"https://github.com/Sloth2404/Nocturne/releases/download/v1.7.1/Nocturne-v1.7.1-debug.apk"},
-                {"name":"Nocturne-v1.7.1.apk","size":2000,"browser_download_url":"https://github.com/Sloth2404/Nocturne/releases/download/v1.7.1/Nocturne-v1.7.1.apk"}
+                {"name":"Astel-v1.7.1-debug.apk","size":1000,"browser_download_url":"https://github.com/Sloth2404/Astel/releases/download/v1.7.1/Astel-v1.7.1-debug.apk"},
+                {"name":"Astel-v1.7.1.apk","size":2000,"browser_download_url":"https://github.com/Sloth2404/Astel/releases/download/v1.7.1/Astel-v1.7.1.apk"}
             ]}"""
         val parsed = parseGitHubRelease(json)
-        assertEquals("Nocturne-v1.7.1.apk", parsed.apkAssetName)
+        assertEquals("Astel-v1.7.1.apk", parsed.apkAssetName)
         assertEquals("1.7.1", parsed.info.versionName)
         assertEquals("26 December 2026", parsed.info.releaseDate)
     }
@@ -107,11 +107,11 @@ class GitHubReleaseTest {
         assertTrue(parsed.fallbackChecksumUrl?.endsWith("SHA256SUMS.txt") == true)
 
         val sums = """
-            $debugDigest  Nocturne-v1.7.0-debug.apk
-            $releaseDigest  Nocturne-v1.7.0-release.apk
+            $debugDigest  Astel-v1.7.0-debug.apk
+            $releaseDigest  Astel-v1.7.0-release.apk
         """.trimIndent()
-        assertEquals(releaseDigest, parseSha256Sums(sums, "Nocturne-v1.7.0-release.apk"))
-        assertNull(parseSha256Sums(sums, "Nocturne-v1.7.0-other.apk"))
+        assertEquals(releaseDigest, parseSha256Sums(sums, "Astel-v1.7.0-release.apk"))
+        assertNull(parseSha256Sums(sums, "Astel-v1.7.0-other.apk"))
     }
 
     @Test
@@ -123,11 +123,11 @@ class GitHubReleaseTest {
 
         val sums = """
             not-a-hash  file.apk
-            *$releaseDigest *Nocturne-v1.7.0-release.apk
-            $debugDigest  sub/dir/Nocturne-v1.7.0-debug.apk
+            *$releaseDigest *Astel-v1.7.0-release.apk
+            $debugDigest  sub/dir/Astel-v1.7.0-debug.apk
         """.trimIndent()
-        assertEquals(releaseDigest, parseSha256Sums("$releaseDigest *Nocturne-v1.7.0-release.apk", "Nocturne-v1.7.0-release.apk"))
-        assertEquals(debugDigest, parseSha256Sums(sums, "Nocturne-v1.7.0-debug.apk"))
+        assertEquals(releaseDigest, parseSha256Sums("$releaseDigest *Astel-v1.7.0-release.apk", "Astel-v1.7.0-release.apk"))
+        assertEquals(debugDigest, parseSha256Sums(sums, "Astel-v1.7.0-debug.apk"))
     }
 
     @Test
@@ -138,26 +138,26 @@ class GitHubReleaseTest {
         // APK hosted outside GitHub releases must never be accepted.
         assertTrue(runCatching {
             parseGitHubRelease(
-                sampleReleaseJson(includeDebug = false, releaseUrl = "https://evil.example.com/Nocturne-v1.7.0-release.apk")
+                sampleReleaseJson(includeDebug = false, releaseUrl = "https://evil.example.com/Astel-v1.7.0-release.apk")
             )
         }.isFailure)
         assertTrue(runCatching {
             parseGitHubRelease(
-                sampleReleaseJson(includeDebug = false, releaseUrl = "http://github.com/Sloth2404/Nocturne/releases/download/v1.7.0/Nocturne-v1.7.0-release.apk")
+                sampleReleaseJson(includeDebug = false, releaseUrl = "http://github.com/Sloth2404/Astel/releases/download/v1.7.0/Astel-v1.7.0-release.apk")
             )
         }.isFailure)
         // An untrusted asset is skipped; only the trusted GitHub asset may be selected.
         val mixed = parseGitHubRelease(
-            sampleReleaseJson(releaseUrl = "https://evil.example.com/Nocturne-v1.7.0-release.apk")
+            sampleReleaseJson(releaseUrl = "https://evil.example.com/Astel-v1.7.0-release.apk")
         )
-        assertEquals("Nocturne-v1.7.0-debug.apk", mixed.apkAssetName)
-        assertTrue(mixed.info.downloadUrl.startsWith("https://github.com/Sloth2404/Nocturne/releases/"))
-        // A repo outside Nocturne's releases must not be accepted either.
+        assertEquals("Astel-v1.7.0-debug.apk", mixed.apkAssetName)
+        assertTrue(mixed.info.downloadUrl.startsWith("https://github.com/Sloth2404/Astel/releases/"))
+        // A repo outside Astel's releases must not be accepted either.
         assertTrue(runCatching {
             parseGitHubRelease(
                 sampleReleaseJson(
                     includeDebug = false,
-                    releaseUrl = "https://github.com/someone/OtherApp/releases/download/v1.7.0/Nocturne-v1.7.0-release.apk"
+                    releaseUrl = "https://github.com/someone/OtherApp/releases/download/v1.7.0/Astel-v1.7.0-release.apk"
                 )
             )
         }.isFailure)

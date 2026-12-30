@@ -6,7 +6,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * GitHub Releases channel used by Nocturne's in-app updater.
+ * GitHub Releases channel used by Astel's in-app updater.
  *
  * "Check Update" queries the latest published release of this repository, picks the release APK
  * asset, downloads it, verifies its SHA-256 digest (from the release asset metadata, or the
@@ -15,7 +15,7 @@ import java.util.TimeZone
  */
 object GitHubReleaseChannel {
     const val OWNER = "Sloth2404"
-    const val REPO = "Nocturne"
+    const val REPO = "Astel"
     const val API_LATEST_RELEASE_URL = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
     const val RELEASES_PAGE_URL = "https://github.com/$OWNER/$REPO/releases"
 }

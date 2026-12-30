@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Support & Questions
-    url: https://github.com/Sloth2404/Nocturne/issues
+    url: https://github.com/Sloth2404/Astel/issues
     about: Ask questions, get troubleshooting help, and report issues
   - name: Security Policy
-    url: https://github.com/Sloth2404/Nocturne/security/policy
+    url: https://github.com/Sloth2404/Astel/security/policy
     about: Report security vulnerabilities privately instead of opening a public issue

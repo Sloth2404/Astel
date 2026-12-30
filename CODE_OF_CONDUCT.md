@@ -15,7 +15,7 @@ The following behaviors are unacceptable within the project:
 - Unwelcome sexual attention, advances, or inappropriate language.
 
 ## Reporting
-If you experience or witness unacceptable behavior, report it privately to the project maintainer via GitHub ([@Sloth2404](https://github.com/Sloth2404)) or the project issue tracker (<https://github.com/Sloth2404/Nocturne/issues>).
+If you experience or witness unacceptable behavior, report it privately to the project maintainer via GitHub ([@Sloth2404](https://github.com/Sloth2404)) or the project issue tracker (<https://github.com/Sloth2404/Astel/issues>).
 
 Reports will be handled privately and with appropriate discretion.
 

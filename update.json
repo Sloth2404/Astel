@@ -1,22 +1,22 @@
 {
-  "versionCode": 56,
-  "versionName": "1.8.47",
-  "downloadUrl": "https://github.com/Sloth2404/Nocturne/releases/download/v1.8.47/Astel-v1.8.47-release.apk",
+  "versionCode": 57,
+  "versionName": "1.8.48",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.48/Astel-v1.8.48-release.apk",
   "size": "64.2 MB",
-  "releaseDate": "29 December 2026",
+  "releaseDate": "30 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Cleaner Home header",
-      "description": "The time-of-day greeting and its subtitle have been replaced by a single Home heading beside the profile avatar. Home now opens with a quieter, more compact editorial title that matches the other tabs."
+      "title": "Repository renamed to Sloth2404/Astel",
+      "description": "The GitHub repository has moved from Sloth2404/Nocturne to Sloth2404/Astel. The in-app Check Update screen, About link, documentation and release download URLs now point to the new repository, and GitHub redirects the old links."
     },
     {
-      "title": "Subtitle-free Hot Picks",
-      "description": "Hot Picks for You now appears as a clean section title without the secondary picks line underneath, letting the featured artwork carry the section. Recently Played, Made for You, Favourite Artists, Albums You Might Like and Continue Listening are unchanged."
+      "title": "One-time manual update for older builds",
+      "description": "Builds from v1.8.47 and earlier only trust release URLs under the old repository path, so after the rename they may not find in-app updates. Installing Astel v1.8.48 once over the existing app restores automatic updates. Your settings, history, playlists and downloads are preserved."
     },
     {
-      "title": "Everything else stays the same",
-      "description": "Playback, Media3 streaming, Now Playing, lyrics, downloads, widgets, settings and the Astel branding from v1.8.46 are untouched. The Preview screenshots for the dark and Paper themes were refreshed with the new Home header."
+      "title": "No other changes",
+      "description": "The app identity, interface, playback, Media3 streaming, Home cleanup, permissions and all other identifiers remain exactly as shipped in v1.8.47."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."
