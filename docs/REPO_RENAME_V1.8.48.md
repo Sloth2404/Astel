@@ -14,9 +14,13 @@
   CODE_OF_CONDUCT/issue templates/config, `update.json` download URL, Preview/release docs and
   updater unit-test fixtures now use `Sloth2404/Astel`. The v1.8.46 rebrand doc carries an update
   note; historical release notes remain historical records.
-- No app behaviour, UI, playback, permissions, branding assets or other identifiers changed in
-  this release. All identifiers intentionally retained at the rebrand (`com.nocturne.music`,
-  signing key, OAuth scheme, database/preferences, `libnocturne_flac.so`) remain unchanged.
+- No UI, playback, Media3 streaming or Astel branding changed in this release. All identifiers
+  intentionally retained at the rebrand (`com.nocturne.music`, signing key, OAuth scheme,
+  database/preferences, `libnocturne_flac.so`) remain unchanged.
+- This release also rolls up the `main` changes merged after v1.8.47: the Play Protect permission
+  cleanup (removing battery-optimization, unknown-sources/install-packages, recovery-audio and
+  data-sync permissions plus the related startup/update prompts), the associated search-screen
+  fixes, and removal of unreferenced dead source files and unused drawables.
 
 ## Upgrade notes for existing installations
 

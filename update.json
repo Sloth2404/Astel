@@ -2,7 +2,7 @@
   "versionCode": 57,
   "versionName": "1.8.48",
   "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.48/Astel-v1.8.48-release.apk",
-  "size": "64.2 MB",
+  "size": "64.0 MB",
   "releaseDate": "30 December 2026",
   "bannerUrl": "",
   "changelog": [
@@ -15,8 +15,8 @@
       "description": "Builds from v1.8.47 and earlier only trust release URLs under the old repository path, so after the rename they may not find in-app updates. Installing Astel v1.8.48 once over the existing app restores automatic updates. Your settings, history, playlists and downloads are preserved."
     },
     {
-      "title": "No other changes",
-      "description": "The app identity, interface, playback, Media3 streaming, Home cleanup, permissions and all other identifiers remain exactly as shipped in v1.8.47."
+      "title": "Also included from main",
+      "description": "This release rolls up the main-branch changes merged after v1.8.47: Play Protect permission cleanup (battery-optimization, install-packages, recovery-audio and data-sync permissions and related prompts removed), associated search-screen fixes, and removal of unreferenced dead files and unused drawables. Home, playback, Media3 streaming and Astel branding are unchanged."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

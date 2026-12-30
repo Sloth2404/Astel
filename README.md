@@ -234,7 +234,7 @@ full license text. Required upstream and third-party notices are preserved in
 
 ## ⚠️ Google Play Protect Warning
 
-Because Nocturne is distributed outside the Google Play Store, Google Play Protect may show an "App scan recommended" warning when you install it. This is normal and the app is safe.
+Because Astel is distributed outside the Google Play Store, Google Play Protect may show an "App scan recommended" warning when you install it. This is normal and the app is safe.
 
 How to install:
 1. When the warning appears, tap Scan app and wait for it to finish.
