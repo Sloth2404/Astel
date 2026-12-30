@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.48** (`versionCode 57`) · Package: `com.nocturne.music`
+Current release: **v1.8.49** (`versionCode 58`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -223,6 +223,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/ASTEL_REBRAND_V1.8.46.md`](docs/ASTEL_REBRAND_V1.8.46.md) — Astel rebrand: shooting-star identity, icons, splash and branding
 - [`docs/HOME_HEADER_V1.8.47.md`](docs/HOME_HEADER_V1.8.47.md) — cleaner Home heading and subtitle-free Hot Picks shelf
 - [`docs/REPO_RENAME_V1.8.48.md`](docs/REPO_RENAME_V1.8.48.md) — GitHub repository renamed to `Sloth2404/Astel` (updater, links and release URLs updated)
+- [`docs/UPDATE_BRIDGE_V1.8.49.md`](docs/UPDATE_BRIDGE_V1.8.49.md) — restored in-app installer and legacy v1.8.47 update bridge at `Sloth2404/Nocturne`
 
 ## License
 
@@ -232,9 +233,9 @@ the License, or (at your option) any later version** (GPLv3). See [`LICENSE`](LI
 full license text. Required upstream and third-party notices are preserved in
 [`FORK_NOTICE.md`](FORK_NOTICE.md) and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 
-## ⚠️ Google Play Protect Warning
+## Google Play Protect warning
 
-Because Astel is distributed outside the Google Play Store, Google Play Protect may show an "App scan recommended" warning when you install it. This is normal and the app is safe.
+Because Astel is distributed outside the Google Play Store, Google Play Protect may show an "App scan recommended" warning when you install it, especially because Astel requests the *install unknown apps* permission so **Settings → Check Update** can install its own updates (and the legacy `Sloth2404/Nocturne` repository serves v1.8.49 as a migration bridge to pre-v1.8.48 installs). This is normal and the app is safe.
 
 How to install:
 1. When the warning appears, tap Scan app and wait for it to finish.

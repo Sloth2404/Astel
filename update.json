@@ -1,22 +1,22 @@
 {
-  "versionCode": 57,
-  "versionName": "1.8.48",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.48/Astel-v1.8.48-release.apk",
+  "versionCode": 58,
+  "versionName": "1.8.49",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.49/Astel-v1.8.49-release.apk",
   "size": "64.0 MB",
   "releaseDate": "30 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Repository renamed to Sloth2404/Astel",
-      "description": "The GitHub repository has moved from Sloth2404/Nocturne to Sloth2404/Astel. The in-app Check Update screen, About link, documentation and release download URLs now point to the new repository, and GitHub redirects the old links."
+      "title": "In-app updates work reliably again",
+      "description": "Astel once again requests the install-packages permission and declares the package-installer intents it needs, and Check Update now walks you through allowing Install unknown apps for Astel before handing the downloaded APK to the system installer."
     },
     {
-      "title": "One-time manual update for older builds",
-      "description": "Builds from v1.8.47 and earlier only trust release URLs under the old repository path, so after the rename they may not find in-app updates. Installing Astel v1.8.48 once over the existing app restores automatic updates. Your settings, history, playlists and downloads are preserved."
+      "title": "Update bridge for users on v1.8.47 and older",
+      "description": "The legacy Sloth2404/Nocturne repository now serves v1.8.49 as a migration release. Existing v1.8.47 installs can update in place through their built-in updater (Settings > Check Update or the launch notification) and land on Astel v1.8.49, which then updates directly from Sloth2404/Astel."
     },
     {
-      "title": "Also included from main",
-      "description": "This release rolls up the main-branch changes merged after v1.8.47: Play Protect permission cleanup (battery-optimization, install-packages, recovery-audio and data-sync permissions and related prompts removed), associated search-screen fixes, and removal of unreferenced dead files and unused drawables. Home, playback, Media3 streaming and Astel branding are unchanged."
+      "title": "Unchanged player, Play Protect note",
+      "description": "Home, playback, Media3 streaming, downloads and Astel branding are unchanged. Re-declaring the update-install permission can bring back the Play Protect scan prompt for sideloaded installs; tap Scan app then Install anyway (or install releases manually), and all other unnecessary permissions stay removed."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."
