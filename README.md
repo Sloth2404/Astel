@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.50** (`versionCode 59`) · Package: `com.nocturne.music`
+Current release: **v1.8.51** (`versionCode 60`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -224,6 +224,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/ASTEL_REBRAND_V1.8.46.md`](docs/ASTEL_REBRAND_V1.8.46.md) — Astel rebrand: shooting-star identity, icons, splash and branding
 - [`docs/HOME_HEADER_V1.8.47.md`](docs/HOME_HEADER_V1.8.47.md) — cleaner Home heading and subtitle-free Hot Picks shelf
 - [`docs/REPO_RENAME_V1.8.48.md`](docs/REPO_RENAME_V1.8.48.md) — GitHub repository renamed to `Sloth2404/Astel` (updater, links and release URLs updated)
+- [`docs/SEEKBAR_BUFFERING_V1.8.51.md`](docs/SEEKBAR_BUFFERING_V1.8.51.md) - cleaner Now Playing top bar, thumb-less seekbar and seekbar buffering shimmer
 - [`docs/SWIPE_TRANSITION_V1.8.50.md`](docs/SWIPE_TRANSITION_V1.8.50.md) - Apple Music-style swipe track transition (metadata fade first, stationary artwork crossfade)
 - [`docs/UPDATE_BRIDGE_V1.8.49.md`](docs/UPDATE_BRIDGE_V1.8.49.md) — restored in-app installer and legacy v1.8.47 update bridge at `Sloth2404/Nocturne`
 

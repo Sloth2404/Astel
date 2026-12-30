@@ -278,7 +278,6 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 
 import androidx.compose.foundation.lazy.itemsIndexed
 
@@ -349,7 +348,6 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
 
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 
 import androidx.compose.material.icons.rounded.Translate
 
@@ -3900,6 +3898,10 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // Down-chevron collapse button and its circular container were removed from
+                    // Now Playing. Only the existing lyrics Close control keeps this top-left slot
+                    // while lyrics are open, leaving lyrics controls and spacing unchanged.
+                    if (lyricsOpen) {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
@@ -3957,15 +3959,14 @@ fun PlayerScreen(
                                     .clip(CircleShape)
                                     .background(Color.Black.copy(alpha = 0.28f))
                             )
-                            Crossfade(targetState = lyricsOpen, label = "back_icon") { isOpen ->
-                                Icon(
-                                    imageVector = if (isOpen) Icons.Rounded.Close else Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
+                    }
                     }
 
 
@@ -6660,6 +6661,14 @@ private fun PlayerProgressRow(
 
                 mixPulse = mixPulse,
 
+                showThumb = false,
+
+                isBuffering = isBuffering,
+
+                bufferingKey = mediaId,
+
+                isReducedMotion = isReducedMotion,
+
                 modifier = Modifier.fillMaxWidth()
 
             )
@@ -6700,6 +6709,14 @@ private fun PlayerProgressRow(
                 isMixing = isMixing,
 
                 mixPulse = mixPulse,
+
+                showThumb = false,
+
+                isBuffering = isBuffering,
+
+                bufferingKey = mediaId,
+
+                isReducedMotion = isReducedMotion,
 
                 modifier = Modifier.fillMaxWidth()
 
@@ -9746,6 +9763,22 @@ private fun ObserveNowPlaying(
     content(snapshot.first, snapshot.second)
 }
 
+/**
+ * Keeps the Now Playing transport glyph stable while buffering: buffering makes Media3 report
+ * isPlaying=false even when playback was active (seek/stall) or just requested. Retain the last
+ * settled play/pause icon through the buffering interval so the button never flips to a spinner
+ * or briefly toggles Play/Pause while the seekbar shows the loading sweep.
+ */
+@Composable
+private fun stableTransportIsPlaying(isPlaying: Boolean, isBuffering: Boolean): Boolean {
+    val lastStablePlaying = remember { booleanArrayOf(isPlaying) }
+    if (!isBuffering) {
+        lastStablePlaying[0] = isPlaying
+        return isPlaying
+    }
+    return lastStablePlaying[0] || isPlaying
+}
+
 @Composable
 
 private fun PlayerMainContent(
@@ -10727,8 +10760,9 @@ if (canvasMinimizeProgress > 0.4f) {
                                                 // Compact Play/Pause: 42.dp unified circle + symbol
                                                 ObservePlaybackState(playbackStateState) { miniPb ->
                                                 PlayPauseButton(
-                                                    isPlaying = miniPb.isPlaying,
+                                                    isPlaying = stableTransportIsPlaying(miniPb.isPlaying, miniPb.isBuffering),
                                                     isBuffering = miniPb.isBuffering,
+                                                    showBufferingIndicator = false,
                                                     onClick = {
                                                         st.interactionCounter++
                                                         onPlayPause()
@@ -10967,8 +11001,9 @@ if (canvasMinimizeProgress > 0.4f) {
 
                                     ObservePlaybackState(playbackStateState) { pb ->
                                     PlayPauseButton(
-                                        isPlaying = pb.isPlaying,
+                                        isPlaying = stableTransportIsPlaying(pb.isPlaying, pb.isBuffering),
                                         isBuffering = pb.isBuffering,
+                                        showBufferingIndicator = false,
                                         onClick = {
                                             st.interactionCounter++
                                             onPlayPause()

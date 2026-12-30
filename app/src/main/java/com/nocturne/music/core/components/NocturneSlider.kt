@@ -34,13 +34,25 @@ fun NocturneSlider(
     thumbColor: Color = Color.White,
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
     isMixing: Boolean = false,
-    mixPulse: MixPulse? = null
+    mixPulse: MixPulse? = null,
+    showThumb: Boolean = true,
+    isBuffering: Boolean = false,
+    bufferingKey: Any? = null,
+    isReducedMotion: Boolean = false
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableStateOf(value) }
     val currentOnValueChange by rememberUpdatedState(onValueChange)
 
     val currentProgress = if (isDragging) dragProgress else value
+
+    // Buffering shimmer: visible only while actually buffering, paused during a scrub drag, and
+    // reset on track changes. The phase is drawn from the Canvas lambda (no per-frame recompose).
+    val bufferingVisible = isBuffering && !isDragging
+    val bufferingSweep = rememberSeekbarBufferingSweep(
+        active = bufferingVisible && !isReducedMotion,
+        resetKey = bufferingKey,
+    )
 
     // Spring animations for a fluid, satisfying feel
     val trackHeight by animateFloatAsState(
@@ -53,7 +65,7 @@ fun NocturneSlider(
     )
 
     val thumbRadius by animateFloatAsState(
-        targetValue = if (isDragging) 9f else 0f,
+        targetValue = if (showThumb && isDragging) 9f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
@@ -163,6 +175,20 @@ fun NocturneSlider(
             }
         }
         
+        // 1c. Buffering shimmer along the unplayed track. Drawn before the active progress so
+        // the solid white playback line always stays crisp and clearly distinct from loading.
+        if (bufferingVisible) {
+            val sweepPhase = if (isReducedMotion) SEEKBAR_BUFFER_REDUCED_PHASE else bufferingSweep.phase
+            drawSeekbarBufferingHighlight(
+                sweepPhase = sweepPhase,
+                startX = startX,
+                endX = endX,
+                centerY = centerY,
+                trackHeightPx = trackHeightPx,
+                color = activeColor.copy(alpha = pulseAlpha),
+            )
+        }
+
         if (activeX > startX) {
             // 2. Draw True Optical Blur Glow using Native Canvas
             drawIntoCanvas { canvas ->
@@ -203,8 +229,8 @@ fun NocturneSlider(
             )
         }
 
-        // 4. Draw Thumb when interacting
-        if (thumbRadius > 0f) {
+        // 4. Draw Thumb when interacting (Now Playing hides it while keeping full seek gestures)
+        if (showThumb && thumbRadius > 0f) {
             val thumbRadiusPx = thumbRadius.dp.toPx()
             
             // True optical drop-shadow beneath thumb

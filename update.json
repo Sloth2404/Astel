@@ -1,22 +1,22 @@
 {
-  "versionCode": 59,
-  "versionName": "1.8.50",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.50/Astel-v1.8.50-release.apk",
+  "versionCode": 60,
+  "versionName": "1.8.51",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.51/Astel-v1.8.51-release.apk",
   "size": "64.0 MB",
   "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Apple Music-style swipe transition",
-      "description": "Swiping the Now Playing artwork left or right now transitions the song title and artist first with a subtle fade and glide, then crossfades the album cover in place from the previous track to the next. The artwork stays completely stationary: no horizontal sliding, page turn or drag translation."
+      "title": "Cleaner Now Playing top bar",
+      "description": "The downward chevron and its circular glass button have been removed from the top-left of Now Playing. Album artwork, title/artist positioning and the top spacing are unchanged; the existing lyrics Close control remains while lyrics are open."
     },
     {
-      "title": "Smooth rapid swipes",
-      "description": "The previous cover stays visible while the next one resolves, then dissolves over it without blank frames or flicker. Consecutive rapid swipes cancel and replace the in-flight transition safely, so the wrong track's artwork is never left on screen."
+      "title": "Seekbar without a thumb",
+      "description": "The circular seekbar thumb is gone in both resting and dragging states. Playback progress, track thickness, colours and touch/drag seeking along the seekbar still work exactly as before."
     },
     {
-      "title": "Everything else unchanged",
-      "description": "Transport Previous/Next buttons keep their existing horizontal cover slide, and the player layout, artwork dimensions, gestures and thresholds, lyrics, background styling, playback engine and Astel branding are untouched."
+      "title": "Buffering shimmer on the seekbar",
+      "description": "The loading animation over the Play/Pause button is gone: the button now keeps its normal Play/Pause icon and position while buffering. Buffering is shown as a subtle translucent highlight sweeping along the unplayed seekbar track, clearly distinct from the solid playback progress, and it stops immediately when buffering ends."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

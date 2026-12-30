@@ -37,7 +37,11 @@ fun SquigglySlider(
     thumbColor: Color = Color.White,
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
     isMixing: Boolean = false,
-    mixPulse: MixPulse? = null
+    mixPulse: MixPulse? = null,
+    showThumb: Boolean = true,
+    isBuffering: Boolean = false,
+    bufferingKey: Any? = null,
+    isReducedMotion: Boolean = false
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableStateOf(value) }
@@ -45,6 +49,12 @@ fun SquigglySlider(
 
     // Use internal drag state if dragging, else use external value
     val currentProgress = if (isDragging) dragProgress else value
+
+    val bufferingVisible = isBuffering && !isDragging
+    val bufferingSweep = rememberSeekbarBufferingSweep(
+        active = bufferingVisible && !isReducedMotion,
+        resetKey = bufferingKey,
+    )
 
     // Animate amplitude based on playing state
     val targetAmplitude = if (isPlaying) 12f else 0f
@@ -165,12 +175,26 @@ fun SquigglySlider(
             }
         }
 
+        if (bufferingVisible) {
+            val sweepPhase = if (isReducedMotion) SEEKBAR_BUFFER_REDUCED_PHASE else bufferingSweep.phase
+            drawSeekbarBufferingHighlight(
+                sweepPhase = sweepPhase,
+                startX = 0f,
+                endX = width,
+                centerY = centerY,
+                trackHeightPx = 4.dp.toPx(),
+                color = activeColor.copy(alpha = pulseAlpha),
+            )
+        }
+
         // Draw thumb (circle) centered on the track, ignoring wave amplitude
-        val thumbY = centerY
-        drawCircle(
-            color = thumbColor,
-            radius = 8.dp.toPx(),
-            center = Offset(progressX, thumbY)
-        )
+        if (showThumb) {
+            val thumbY = centerY
+            drawCircle(
+                color = thumbColor,
+                radius = 8.dp.toPx(),
+                center = Offset(progressX, thumbY)
+            )
+        }
     }
 }

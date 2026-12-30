@@ -33,9 +33,13 @@ fun PlayPauseButton(
     iconSize: Dp = 24.dp,
     tint: Color = Color.White,
     circleBackgroundColor: Color? = null,
-    pressable: Boolean = false
+    pressable: Boolean = false,
+    showBufferingIndicator: Boolean = true
 ) {
-    val transition = updateTransition(targetState = isBuffering, label = "PlayPauseBuffering")
+    // Now Playing moves buffering feedback to the seekbar, so its Play/Pause must stay a stable
+    // normal playback glyph. Other usages (mini player chips) keep the existing loader.
+    val bufferingIndicatorVisible = isBuffering && showBufferingIndicator
+    val transition = updateTransition(targetState = bufferingIndicatorVisible, label = "PlayPauseBuffering")
 
     val iconAlpha by transition.animateFloat(
         transitionSpec = { tween(250, easing = FastOutSlowInEasing) },
