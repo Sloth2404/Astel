@@ -1,22 +1,22 @@
 {
-  "versionCode": 58,
-  "versionName": "1.8.49",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.49/Astel-v1.8.49-release.apk",
+  "versionCode": 59,
+  "versionName": "1.8.50",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.50/Astel-v1.8.50-release.apk",
   "size": "64.0 MB",
-  "releaseDate": "30 December 2026",
+  "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "In-app updates work reliably again",
-      "description": "Astel once again requests the install-packages permission and declares the package-installer intents it needs, and Check Update now walks you through allowing Install unknown apps for Astel before handing the downloaded APK to the system installer."
+      "title": "Apple Music-style swipe transition",
+      "description": "Swiping the Now Playing artwork left or right now transitions the song title and artist first with a subtle fade and glide, then crossfades the album cover in place from the previous track to the next. The artwork stays completely stationary: no horizontal sliding, page turn or drag translation."
     },
     {
-      "title": "Update bridge for users on v1.8.47 and older",
-      "description": "The legacy Sloth2404/Nocturne repository now serves v1.8.49 as a migration release. Existing v1.8.47 installs can update in place through their built-in updater (Settings > Check Update or the launch notification) and land on Astel v1.8.49, which then updates directly from Sloth2404/Astel."
+      "title": "Smooth rapid swipes",
+      "description": "The previous cover stays visible while the next one resolves, then dissolves over it without blank frames or flicker. Consecutive rapid swipes cancel and replace the in-flight transition safely, so the wrong track's artwork is never left on screen."
     },
     {
-      "title": "Unchanged player, Play Protect note",
-      "description": "Home, playback, Media3 streaming, downloads and Astel branding are unchanged. Re-declaring the update-install permission can bring back the Play Protect scan prompt for sideloaded installs; tap Scan app then Install anyway (or install releases manually), and all other unnecessary permissions stay removed."
+      "title": "Everything else unchanged",
+      "description": "Transport Previous/Next buttons keep their existing horizontal cover slide, and the player layout, artwork dimensions, gestures and thresholds, lyrics, background styling, playback engine and Astel branding are untouched."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

@@ -1719,10 +1719,12 @@ fun PlayerScreen(
         )
     }
 
-    // Swipe-triggered track change: captures the outgoing cover/metadata, starts the 300 ms
-    // horizontal artwork slide, flags the title/artist slide and performs the real queue skip
-    // exactly once. No screen-wide animation and the playback controls never move.
-    val triggerSwipeTrackChange: (Int, () -> Unit) -> Unit = { direction, skipAction ->
+    // Track-change coordinator shared by the swipe gesture and the transport-button slide.
+    // Swipe (fadeSwipe = true) runs the Apple Music-style transition: title/artist fade + glide
+    // first, then a stationary artwork crossfade that retains the previous cover until the next
+    // bitmap is ready. Buttons (fadeSwipe = false) keep the existing horizontal carousel slide
+    // and 300 ms metadata slide untouched.
+    val triggerTrackChange: (Int, Boolean, () -> Unit) -> Unit = { direction, fadeSwipe, skipAction ->
         val outgoingArt = artworkUri
         val outgoingTitle = currentTitle
         val outgoingArtist = currentArtist
@@ -1736,22 +1738,33 @@ fun PlayerScreen(
             outgoingTrackKey = outgoingKey,
         )
         val nowMs = android.os.SystemClock.uptimeMillis()
-        swipeTrackTransition.markMetaSwipe(direction, nowMs)
+        if (fadeSwipe) {
+            // Marks the fade-based metadata motion and arms the in-place artwork retention until
+            // the new cover is ready to crossfade over the outgoing one.
+            swipeTrackTransition.markSwipeCrossfade(direction, nowMs)
+        } else {
+            swipeTrackTransition.clearSwipeArtworkRetention()
+            swipeTrackTransition.markMetaSwipe(direction, nowMs)
+        }
         mainContentState.interactionCounter++
         if (mainContentState.xfadeState.isTransitioning) {
             mainContentState.xfadeState.reset()
             mainContentState.transitionProgressTarget = 0f
             actionViewModel.clearNextLyrics()
         }
-        // Start the real queue skip in the same frame as the artwork slide so title/artist,
-        // palette and metadata transitions run in lockstep with the cover translation.
+        // Issue the real queue skip as the transition begins. Title, artist, palette and the live
+        // artwork query all update atomically from PlaybackState; stale covers can never stick.
         skipAction()
         swipeTrackJob = coroutineScope.launch {
             swipeTrackTransition.progress.snapTo(0f)
             swipeTrackTransition.progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = SwipeTrackTransitionState.DURATION_MS,
+                    durationMillis = if (fadeSwipe) {
+                        SwipeTrackTransitionState.SWIPE_DURATION_MS
+                    } else {
+                        SwipeTrackTransitionState.SLIDE_DURATION_MS
+                    },
                     easing = FastOutSlowInEasing,
                 ),
             )
@@ -3392,7 +3405,7 @@ fun PlayerScreen(
         val latestMorphStartRectProvider by rememberUpdatedState(morphStartRectProvider)
         val latestOnToggleCanvasImmersive by rememberUpdatedState(onToggleCanvasImmersive)
         val latestOnToggleArtworkImmersive by rememberUpdatedState(onToggleArtworkImmersive)
-        val latestTriggerSwipeTrackChange by rememberUpdatedState(triggerSwipeTrackChange)
+        val latestTriggerTrackChange by rememberUpdatedState(triggerTrackChange)
         val latestOnNext by rememberUpdatedState(onNext)
         val latestOnPrevious by rememberUpdatedState(onPrevious)
         val latestOnSwipePrevious by rememberUpdatedState(onSwipePrevious)
@@ -3418,10 +3431,10 @@ fun PlayerScreen(
         }
         val artworkCardToggleCanvas = remember { { latestOnToggleCanvasImmersive() } }
         val artworkCardToggleArtwork = remember { { latestOnToggleArtworkImmersive() } }
-        val artworkCardSwipeNext = remember { { latestTriggerSwipeTrackChange(1, latestOnNext) } }
-        val artworkCardSwipePrevious = remember { { latestTriggerSwipeTrackChange(-1, latestOnSwipePrevious ?: latestOnPrevious) } }
-        val artworkCardButtonNext = remember { { latestTriggerSwipeTrackChange(1, latestOnNext) } }
-        val artworkCardButtonPrevious = remember { { latestTriggerSwipeTrackChange(-1, latestOnPrevious) } }
+        val artworkCardSwipeNext = remember { { latestTriggerTrackChange(1, true, latestOnNext) } }
+        val artworkCardSwipePrevious = remember { { latestTriggerTrackChange(-1, true, latestOnSwipePrevious ?: latestOnPrevious) } }
+        val artworkCardButtonNext = remember { { latestTriggerTrackChange(1, false, latestOnNext) } }
+        val artworkCardButtonPrevious = remember { { latestTriggerTrackChange(-1, false, latestOnPrevious) } }
         val artworkCardPositionProvider = remember { { latestPositionFlow.value } }
         val artworkCardDurationProvider = remember { { latestDurationMs } }
         val artworkCardSeekTo = remember { { targetMs: Long -> latestOnSeek(targetMs) } }
@@ -3471,6 +3484,7 @@ fun PlayerScreen(
                 onSwipePrevious = artworkCardSwipePrevious,
                 onButtonSlideNext = artworkCardButtonNext,
                 onButtonSlidePrevious = artworkCardButtonPrevious,
+                swipeTransitionState = swipeTrackTransition,
             )
         }
 
@@ -10370,29 +10384,70 @@ private fun PlayerMainContent(
                                                     targetState = displayTitle,
 
                                                     transitionSpec = {
-    val swipeDir = swipeTrackTransition.metaSwipeDirectionIfRecent(
+    val meta = swipeTrackTransition.metaTransitionIfRecent(
         android.os.SystemClock.uptimeMillis()
     )
-    if (swipeDir != 0) {
-        // Synced with the 300 ms artwork slide: outgoing metadata exits horizontally,
-        // incoming metadata enters from the opposite side. No vertical bounce or scale.
-        (
-            slideInHorizontally(
-                tween(SwipeTrackTransitionState.DURATION_MS, easing = FastOutSlowInEasing)
-            ) { full -> swipeDir * full } +
-                fadeIn(tween(160, easing = FastOutSlowInEasing))
-            ).togetherWith(
-            slideOutHorizontally(
-                tween(SwipeTrackTransitionState.DURATION_MS, easing = FastOutSlowInEasing)
-            ) { full -> -swipeDir * full } +
-                fadeOut(tween(140, easing = FastOutSlowInEasing))
-        )
-    } else {
-        (fadeIn(tween(350, easing = FastOutSlowInEasing)) +
-            slideInVertically(spring(dampingRatio = 0.75f, stiffness = 400f), initialOffsetY = { it / 4 })).togetherWith(
-            fadeOut(tween(200, easing = FastOutSlowInEasing)) +
-                slideOutVertically(spring(dampingRatio = 0.75f, stiffness = 400f), targetOffsetY = { -it / 4 })
-        )
+    when (meta.motion) {
+        SwipeMetaMotion.FADE -> {
+            // Apple Music-style swipe: metadata leads with a subtle fade + vertical glide; the
+            // stationary artwork crossfade starts shortly after (SWIPE_ARTWORK_START_DELAY_MS),
+            // measured from the frame this metadata transition actually began.
+            swipeTrackTransition.noteSwipeMetaFadeStarted(android.os.SystemClock.uptimeMillis())
+            (
+                fadeIn(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_IN_MS,
+                        delayMillis = SwipeTrackTransitionState.META_FADE_IN_DELAY_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) + slideInVertically(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_IN_MS,
+                        delayMillis = SwipeTrackTransitionState.META_FADE_IN_DELAY_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) { fullHeight ->
+                    (fullHeight * SwipeTrackTransitionState.META_FADE_DRIFT_FRACTION).toInt()
+                }
+                ).togetherWith(
+                fadeOut(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_OUT_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) + slideOutVertically(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_OUT_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) { fullHeight ->
+                    -(fullHeight * SwipeTrackTransitionState.META_FADE_DRIFT_FRACTION).toInt()
+                }
+            )
+        }
+        SwipeMetaMotion.SLIDE -> {
+            // Transport-button slide: outgoing metadata exits horizontally, incoming enters from
+            // the opposite side over the same 300 ms as the artwork carousel.
+            val dir = meta.direction
+            (
+                slideInHorizontally(
+                    tween(SwipeTrackTransitionState.SLIDE_DURATION_MS, easing = FastOutSlowInEasing)
+                ) { full -> dir * full } +
+                    fadeIn(tween(160, easing = FastOutSlowInEasing))
+                ).togetherWith(
+                slideOutHorizontally(
+                    tween(SwipeTrackTransitionState.SLIDE_DURATION_MS, easing = FastOutSlowInEasing)
+                ) { full -> -dir * full } +
+                    fadeOut(tween(140, easing = FastOutSlowInEasing))
+            )
+        }
+        SwipeMetaMotion.NONE -> {
+            (fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                slideInVertically(spring(dampingRatio = 0.75f, stiffness = 400f), initialOffsetY = { it / 4 })).togetherWith(
+                fadeOut(tween(200, easing = FastOutSlowInEasing)) +
+                    slideOutVertically(spring(dampingRatio = 0.75f, stiffness = 400f), targetOffsetY = { -it / 4 })
+            )
+        }
     }
 },
 
@@ -10445,29 +10500,70 @@ private fun PlayerMainContent(
                                             targetState = displayArtist,
 
                                             transitionSpec = {
-    val swipeDir = swipeTrackTransition.metaSwipeDirectionIfRecent(
+    val meta = swipeTrackTransition.metaTransitionIfRecent(
         android.os.SystemClock.uptimeMillis()
     )
-    if (swipeDir != 0) {
-        // Synced with the 300 ms artwork slide: outgoing metadata exits horizontally,
-        // incoming metadata enters from the opposite side. No vertical bounce or scale.
-        (
-            slideInHorizontally(
-                tween(SwipeTrackTransitionState.DURATION_MS, easing = FastOutSlowInEasing)
-            ) { full -> swipeDir * full } +
-                fadeIn(tween(160, easing = FastOutSlowInEasing))
-            ).togetherWith(
-            slideOutHorizontally(
-                tween(SwipeTrackTransitionState.DURATION_MS, easing = FastOutSlowInEasing)
-            ) { full -> -swipeDir * full } +
-                fadeOut(tween(140, easing = FastOutSlowInEasing))
-        )
-    } else {
-        (fadeIn(tween(350, easing = FastOutSlowInEasing)) +
-            slideInVertically(spring(dampingRatio = 0.75f, stiffness = 400f), initialOffsetY = { it / 4 })).togetherWith(
-            fadeOut(tween(200, easing = FastOutSlowInEasing)) +
-                slideOutVertically(spring(dampingRatio = 0.75f, stiffness = 400f), targetOffsetY = { -it / 4 })
-        )
+    when (meta.motion) {
+        SwipeMetaMotion.FADE -> {
+            // Apple Music-style swipe: metadata leads with a subtle fade + vertical glide; the
+            // stationary artwork crossfade starts shortly after (SWIPE_ARTWORK_START_DELAY_MS),
+            // measured from the frame this metadata transition actually began.
+            swipeTrackTransition.noteSwipeMetaFadeStarted(android.os.SystemClock.uptimeMillis())
+            (
+                fadeIn(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_IN_MS,
+                        delayMillis = SwipeTrackTransitionState.META_FADE_IN_DELAY_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) + slideInVertically(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_IN_MS,
+                        delayMillis = SwipeTrackTransitionState.META_FADE_IN_DELAY_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) { fullHeight ->
+                    (fullHeight * SwipeTrackTransitionState.META_FADE_DRIFT_FRACTION).toInt()
+                }
+                ).togetherWith(
+                fadeOut(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_OUT_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) + slideOutVertically(
+                    tween(
+                        durationMillis = SwipeTrackTransitionState.META_FADE_OUT_MS,
+                        easing = FastOutSlowInEasing,
+                    )
+                ) { fullHeight ->
+                    -(fullHeight * SwipeTrackTransitionState.META_FADE_DRIFT_FRACTION).toInt()
+                }
+            )
+        }
+        SwipeMetaMotion.SLIDE -> {
+            // Transport-button slide: outgoing metadata exits horizontally, incoming enters from
+            // the opposite side over the same 300 ms as the artwork carousel.
+            val dir = meta.direction
+            (
+                slideInHorizontally(
+                    tween(SwipeTrackTransitionState.SLIDE_DURATION_MS, easing = FastOutSlowInEasing)
+                ) { full -> dir * full } +
+                    fadeIn(tween(160, easing = FastOutSlowInEasing))
+                ).togetherWith(
+                slideOutHorizontally(
+                    tween(SwipeTrackTransitionState.SLIDE_DURATION_MS, easing = FastOutSlowInEasing)
+                ) { full -> -dir * full } +
+                    fadeOut(tween(140, easing = FastOutSlowInEasing))
+            )
+        }
+        SwipeMetaMotion.NONE -> {
+            (fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                slideInVertically(spring(dampingRatio = 0.75f, stiffness = 400f), initialOffsetY = { it / 4 })).togetherWith(
+                fadeOut(tween(200, easing = FastOutSlowInEasing)) +
+                    slideOutVertically(spring(dampingRatio = 0.75f, stiffness = 400f), targetOffsetY = { -it / 4 })
+            )
+        }
     }
 },
 
@@ -11420,6 +11516,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
     onButtonSlideNext: () -> Unit = {},
     onButtonSlidePrevious: () -> Unit = {},
     buttonSlideRequests: ArtworkButtonSlides = ArtworkButtonSlides(),
+    swipeTransitionState: SwipeTrackTransitionState? = null,
 ) {
     val artworkTapEnabled = !geometry.isLyricsOpen &&
         morphConfig.kineticHeroMorphProvider == null &&
@@ -11472,23 +11569,19 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
         }
     }
 
-    // Interactive swipe carousel: the live current cover
-    // follows the finger 1:1 and the neighbouring queue artwork (next/previous) slides in beside
-    // it as a live preview. The live cover is translated, never hidden or replaced by a static
-    // copy, so the live card stays stable throughout the drag and on cancel. Releasing past the
-    // swipe threshold settles the preview into the centre and commits the track change; otherwise
-    // it animates back to rest.
+    // Swipe track changes are stationary artwork crossfades (Apple Music style) handled by the
+    // live cover itself via swipeTransitionState; no cover translation or neighbour strip is
+    // shown for a swipe. The remaining carousel state below powers the Previous/Next transport
+    // button slide (and its pre-composed neighbour preview layer), which stays unchanged.
     val carouselScope = rememberCoroutineScope()
     var carouselAnimJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var carouselWatchdogJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var carouselActive by remember { mutableStateOf(false) }
     var carouselPrevious by remember { mutableStateOf<ArtworkCarouselSlot?>(null) }
     var carouselNext by remember { mutableStateOf<ArtworkCarouselSlot?>(null) }
     val carouselFrozenCommitState = remember { mutableStateOf<ArtworkCarouselFrozenCommit?>(null) }
     var carouselFrozenCommit by carouselFrozenCommitState
     var carouselOffsetPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val carouselLastDragEventMs = remember { longArrayOf(0L) }
-    // Monotonic token so a cancelled animation job can never wipe the state of a newer drag/job.
+    // Monotonic token so a cancelled animation job can never wipe the state of a newer job.
     var carouselGeneration by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Bumped when a committed carousel slide hands back to the live card: the preview already
     // showed the incoming cover, so the live card snaps to it instead of crossfading from the
@@ -11501,112 +11594,29 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
     val carouselExitFadePx = with(carouselDensity) { ArtworkCarouselSpec.EXIT_FADE_DP.dp.toPx() }
     val carouselStepPx = (carouselCardWidthPx + carouselGapPx).coerceAtLeast(1f)
     val currentCarouselStepPx by rememberUpdatedState(carouselStepPx)
-    val currentCarouselCardWidthPx by rememberUpdatedState(carouselCardWidthPx)
 
-    // Single cleanup path: returns the live card to rest. The hidden preview slot swap is
-    // deferred by the neighbour LaunchedEffect below so it never competes with the swipe settle.
+    // Single cleanup path: returns the button-slide carousel to rest.
     val clearCarouselState: () -> Unit = {
         carouselFrozenCommit = null
         carouselActive = false
         interactionActiveState.value = false
         carouselOffsetPx = 0f
         carouselAnimJob = null
-        carouselWatchdogJob?.cancel()
-        carouselWatchdogJob = null
-        // Refresh the idle preview slots for the track that is now live so the next drag or
-        // button slide never binds a stale neighbour or recomposes when it starts.
+        // Refresh the idle preview slots for the track that is now live so the next button
+        // slide never binds a stale neighbour or recomposes when it starts.
         val idleConfig = mediaConfigState.value
         if (carouselPrevious != idleConfig.previousTrack) carouselPrevious = idleConfig.previousTrack
         if (carouselNext != idleConfig.nextTrack) carouselNext = idleConfig.nextTrack
     }
 
-    // A stale pointer stream (OS dropped the release/cancel event, system gesture, focus loss)
-    // must never leave the cover frozen mid-swipe. A final-pass watcher releases the drag as soon
-    // as no pointer is pressed while still in drag mode, and an inactivity watchdog backs it up.
-    var cancelCarouselDrag: () -> Unit = {}
-    val updateCarouselDrag: (Float) -> Unit = { rawFraction ->
-        val config = mediaConfigState.value
-        val desiredPx = rawFraction * currentCarouselCardWidthPx
-        val clampedPx = clampArtworkCarouselOffsetPx(
-            desiredOffsetPx = desiredPx,
-            stepPx = currentCarouselStepPx,
-            hasPrevious = config.previousTrack != null,
-            hasNext = config.nextTrack != null,
-        )
-        if (clampedPx != 0f || carouselActive) {
-            if (carouselAnimJob?.isActive == true) {
-                // A new finger drag supersedes an in-flight snap/commit animation. Bump the
-                // generation first so that job's finally block cannot clear the new drag.
-                carouselGeneration += 1
-                carouselAnimJob?.cancel()
-                carouselAnimJob = null
-                carouselFrozenCommit = null
-                carouselActive = false
-                carouselOffsetPx = 0f
-            }
-            carouselLastDragEventMs[0] = android.os.SystemClock.uptimeMillis()
-            if (!carouselActive) {
-                carouselActive = true
-                interactionActiveState.value = true
-                if (carouselPrevious != config.previousTrack) carouselPrevious = config.previousTrack
-                if (carouselNext != config.nextTrack) carouselNext = config.nextTrack
-                carouselWatchdogJob?.cancel()
-                val watchdogGeneration = carouselGeneration
-                carouselWatchdogJob = carouselScope.launch {
-                    while (true) {
-                        kotlinx.coroutines.delay(250L)
-                        if (!carouselActive || carouselAnimJob?.isActive == true ||
-                            carouselGeneration != watchdogGeneration
-                        ) {
-                            return@launch
-                        }
-                        if (android.os.SystemClock.uptimeMillis() - carouselLastDragEventMs[0] > 2200L) {
-                            // No drag movement for 2.2 s while still in live-drag mode: the pointer
-                            // stream ended without a release event. Spring back to rest.
-                            cancelCarouselDrag()
-                            return@launch
-                        }
-                    }
-                }
-            }
-            carouselOffsetPx = clampedPx
-        }
-    }
-
-    cancelCarouselDrag = {
-        if (carouselActive && carouselAnimJob?.isActive != true) {
-            val generation = carouselGeneration + 1
-            carouselGeneration = generation
-            val slideDone = kotlinx.coroutines.CompletableDeferred<Unit>()
-            val slide = CarouselSlideFrames(
-                fromPx = carouselOffsetPx,
-                durationMs = ArtworkCarouselSpec.CANCEL_DURATION_MS,
-                generation = generation,
-                isCurrent = { g -> carouselGeneration == g },
-                evaluate = { from, progress -> from * (1f - FastOutSlowInEasing.transform(progress)) },
-                onOffset = { px -> carouselOffsetPx = px },
-                onFinished = { slideDone.complete(Unit) },
-            )
-            slide.start()
-            carouselAnimJob = carouselScope.launch {
-                try {
-                    slideDone.await()
-                } finally {
-                    slide.cancel()
-                    if (carouselGeneration == generation) clearCarouselState()
-                }
-            }
-        }
-    }
-
     var pendingButtonSlides by remember { mutableStateOf<List<ArtworkSwipeDirection>>(emptyList()) }
     var lastHandledButtonNonce by remember { mutableLongStateOf(buttonSlideRequests.items.lastOrNull()?.nonce ?: 0L) }
 
-    // Unified slide engine: used by both the drag-release swipe commit and the Previous/Next
-    // transport buttons. The live cover translates from [startOffsetPx] to the neighbour page step
-    // over the same 300 ms release-anchored Choreographer timeline. The outgoing snapshot is frozen
-    // before the skip so title/artist, background palette and queue metadata start transitioning in
-    // the same frame as the cover; the centred target preview holds until the new track lands.
+    // Slide engine for the Previous/Next transport buttons (and their queued presses). The live
+    // cover translates from [startOffsetPx] to the neighbour page step over the 300 ms
+    // release-anchored Choreographer timeline, while the outgoing snapshot is frozen before the
+    // skip so metadata, palette and cover start together. Swipes no longer use this path: they
+    // run the stationary crossfade in SwipeTrackTransitionState.
     fun launchCommittedSlide(
         direction: ArtworkSwipeDirection,
         startOffsetPx: Float,
@@ -11706,24 +11716,22 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
         }
     }
 
-    val commitCarouselSwipe: (ArtworkSwipeDirection, Float) -> Unit = { direction, flingVelocityX ->
-        val swipeCommit: () -> Unit = {
-            when (direction) {
-                ArtworkSwipeDirection.NEXT -> currentOnSwipeNext()
-                ArtworkSwipeDirection.PREVIOUS -> currentOnSwipePrevious()
-            }
+    // Swipe-to-change is a stationary Apple Music-style transition: the artwork never translates
+    // while dragging or after release. A committed swipe cancels any in-flight button slide and
+    // hands straight to [currentOnSwipeNext]/[currentOnSwipePrevious], which starts the metadata
+    // fade first and then the in-place artwork crossfade via SwipeTrackTransitionState.
+    val commitCarouselSwipe: (ArtworkSwipeDirection, Float) -> Unit = { direction, _ ->
+        if (carouselActive || carouselAnimJob != null || carouselFrozenCommit != null) {
+            // A swipe supersedes a transport-button slide; bump the generation first so the old
+            // job's finally block cannot clear the new state, then drop the frozen outgoing card
+            // and slide offset without snapping the artwork.
+            carouselGeneration += 1
+            carouselAnimJob?.cancel()
+            clearCarouselState()
         }
-        if (carouselActive) {
-            launchCommittedSlide(direction, carouselOffsetPx, flingVelocityX, swipeCommit)
-        } else {
-            val config = mediaConfigState.value
-            val neighbor = if (direction == ArtworkSwipeDirection.NEXT) config.nextTrack else config.previousTrack
-            if (neighbor != null) {
-                carouselOffsetPx = 0f
-                launchCommittedSlide(direction, 0f, 0f, swipeCommit)
-            } else {
-                swipeCommit()
-            }
+        when (direction) {
+            ArtworkSwipeDirection.NEXT -> currentOnSwipeNext()
+            ArtworkSwipeDirection.PREVIOUS -> currentOnSwipePrevious()
         }
     }
 
@@ -11778,7 +11786,6 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
             artworkLifecycleOwner.lifecycle.removeObserver(observer)
             carouselGeneration += 1
             carouselAnimJob?.cancel()
-            carouselWatchdogJob?.cancel()
         }
     }
 
@@ -11844,8 +11851,8 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
     val surfaceModifier = Modifier
         .fillMaxSize()
         .graphicsLayer {
-            // Translate the real live artwork card (never a static replacement) so the cover
-            // stays live while swiping. Only fade over the final sliver of travel.
+            // Translate the live artwork card only for the transport-button carousel slide.
+            // Swipe changes leave the cover stationary and crossfade in place.
             val active = carouselActive
             alpha = if (active) {
                 currentArtworkExitAlpha(
@@ -11888,8 +11895,9 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
         )
 
     // Gestures live on a stationary overlay matching the card bounds, NOT on the translated
-    // visual surface above. Keeping the pointer node fixed means drag distances stay measured in
-    // stable screen coordinates while the cover follows the finger.
+    // button-slide visual surface above. Keeping the pointer node fixed means swipe distances
+    // stay measured in stable screen coordinates; swipes crossfade the artwork in place without
+    // any drag translation.
     val artworkGestureModifier = if (doubleTapSeekEnabled) {
         Modifier
             .pointerInput(Unit) {
@@ -11924,25 +11932,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         commitCarouselSwipe(swipeDirection, flingVelocityX)
                     },
-                    onSwipeDrag = { dragFraction -> updateCarouselDrag(dragFraction) },
-                    onSwipeCancelled = { cancelCarouselDrag() },
                 )
-            }
-            .pointerInput("artwork-release-watch") {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(
-                            androidx.compose.ui.input.pointer.PointerEventPass.Final
-                        )
-                        if (event.changes.isNotEmpty() &&
-                            event.changes.none { it.pressed } &&
-                            carouselActive &&
-                            carouselAnimJob?.isActive != true
-                        ) {
-                            cancelCarouselDrag()
-                        }
-                    }
-                }
             }
             .semantics {
                 onClick(label = "Toggle immersive artwork") {
@@ -11978,15 +11968,16 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
             .height(geometry.artworkHeight.coerceAtLeast(0.dp))
     ) {
         // Pre-composed even when idle (see below), so carouselActive is intentionally NOT read
-        // here: flipping it on the first drag event must only update the layer's alpha/offset,
-        // never recompose the artwork card.
+        // here: flipping it on the first slide frame must only update the layer's alpha/offset,
+        // never recompose the artwork card. Swipes never activate this layer.
         if (carouselPrevious != null || carouselNext != null) {
-            // Neighbour preview layer drawn BEHIND the live cover. It stays pre-composed (and
-            // rasterised at an imperceptible 1% alpha while parked off-screen) for the current
-            // queue neighbours, so the first drag frame already has both 544 px preview textures
-            // on the GPU instead of composing + uploading them mid-swipe. Once the drag starts
-            // the same layer is revealed at full alpha and translated by one shared
-            // graphicsLayer that shifts both static cards with the live cover.
+            // Neighbour preview layer drawn BEHIND the live cover for transport-button slides.
+            // It stays pre-composed (and rasterised at an imperceptible 1% alpha while parked
+            // off-screen) for the current queue neighbours, so the first slide frame already has
+            // both 544 px preview textures on the GPU instead of composing + uploading them
+            // mid-slide. Once the slide starts the same layer is revealed at full alpha and
+            // translated by one shared graphicsLayer that shifts both static cards with the live
+            // cover.
             ArtworkCarouselSwipeLayer(
                 previous = carouselPrevious,
                 next = carouselNext,
@@ -12031,6 +12022,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
                 artworkRepository = artworkPreviewVm.repository,
                 snapToCurrentArtworkNonce = artworkHandoffSnapNonce,
                 onDisplayedCoverUrlChange = onDisplayedCoverUrlChange,
+                swipeTransitionState = swipeTransitionState,
             )
             // YouTube Music-style seek feedback, confined to the tapped half of the album cover.
             ArtworkSeekFeedbackOverlay(
@@ -12038,8 +12030,8 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
                 modifier = Modifier.matchParentSize(),
             )
         }
-        // Stationary, topmost gesture surface over the card: the visual cover translates
-        // underneath it and no carousel layer can intercept touches.
+        // Stationary, topmost gesture surface over the card: the button-slide visual cover
+        // translates underneath it and no carousel layer can intercept touches.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -12188,10 +12180,11 @@ private fun PlayerArtworkCardContent(
     artworkRepository: ArtworkRepository,
     snapToCurrentArtworkNonce: Int,
     onDisplayedCoverUrlChange: (String) -> Unit,
+    swipeTransitionState: SwipeTrackTransitionState? = null,
 ) {
     // Read BOTH states directly in this small content scope (no derivedStateOf short-circuit):
-    // the outgoing snapshot wins while a committed slide is settling, then the live config is
-    // picked up immediately the moment the snapshot is released.
+    // the outgoing snapshot wins while a committed button slide is settling, then the live config
+    // is picked up immediately the moment the snapshot is released.
     val frozenCommit = frozenCommitState.value
     val liveConfig = mediaConfigState.value
     val mediaConfig = frozenCommit?.mediaConfig ?: liveConfig
@@ -12204,6 +12197,8 @@ private fun PlayerArtworkCardContent(
         contentScale = if (geometry.fullBleedArtwork) ContentScale.Crop else ContentScale.Fit,
         snapToCurrentArtworkNonce = snapToCurrentArtworkNonce,
         onDisplayedCoverUrlChange = onDisplayedCoverUrlChange,
+        swipeTransitionState = swipeTransitionState,
+        trackKey = mediaConfig.trackId ?: mediaConfig.artworkUri ?: mediaConfig.currentTitle,
     )
 }
 
@@ -12488,10 +12483,11 @@ private data class PlayerDisplayedArtwork(
  *    [ArtworkKey], so the first frame after Ready draws it directly (no second base-tier Coil
  *    request and no placeholder gap). A higher-resolution decode of the SAME identity swaps in
  *    silently after the crossfade window.
- *  - While the next track is still resolving, the previous artwork stays on screen. When the
- *    new bitmap is ready it crossfades once over the retained cover (no zoom/scale/crop), then
- *    the old bitmap is released. Only an initial load or a genuinely Unavailable track shows
- *    the neutral placeholder.
+ *  - During a swipe the existing cover stays on screen while the next track's artwork resolves,
+ *    then both bitmaps crossfade in place (Apple Music style, no translation, scaling or crop).
+ *    If another swipe arrives mid-fade, the more-visible layer becomes the new base so a stale
+ *    track can never remain on screen. Non-swipe track changes still snap immediately so an old
+ *    cover is never composed under a new track's title while its artwork loads.
  *  - Both layers preserve the source aspect ratio exactly: `ContentScale.Crop` fills the
  *    edge-to-edge portrait stage (no stretching), while landscape and legacy card geometry use
  *    `ContentScale.Fit` inside the clipped container.
@@ -12506,9 +12502,12 @@ private fun PlayerArtworkSteadyCard(
     contentScale: ContentScale = ContentScale.Fit,
     snapToCurrentArtworkNonce: Int = 0,
     onDisplayedCoverUrlChange: (String) -> Unit = {},
+    swipeTransitionState: SwipeTrackTransitionState? = null,
+    trackKey: String? = null,
 ) {
     val radiusShape = RoundedCornerShape(artworkRadius.coerceAtLeast(0.dp))
     val artworkTrackKey = albumArtworkQuery?.cacheKey() ?: "no-track"
+    val coverTrackKey = trackKey ?: artworkTrackKey
     // Key the collection by query identity: collectAsStateWithLifecycle's remembered state does
     // not reset its value when the flow instance changes, so without this the first frame after
     // a track change would read the previous track's Ready state (and then miss the handoff snap).
@@ -12557,51 +12556,139 @@ private fun PlayerArtworkSteadyCard(
         artworkRepository.request(key, PLAYER_ALBUM_COVER_TARGET_PX)
     }
 
-    // Per-track layers: switching tracks resets these immediately so the outgoing track's cover
-    // can never be composed under the incoming track's title/artist for even one frame.
-    var shown by remember(artworkTrackKey) { mutableStateOf<PlayerDisplayedArtwork?>(null) }
-    var incoming by remember(artworkTrackKey) { mutableStateOf<PlayerDisplayedArtwork?>(null) }
-    val fade = remember(artworkTrackKey) { androidx.compose.animation.core.Animatable(1f) }
-    var lastSnapNonce by remember(artworkTrackKey) {
+    // Persistent cover layers. Non-swipe track changes reset them in the effect below and hide
+    // stale layers synchronously through layersUsable, preserving the instant-current-artwork
+    // guarantee. Swipe changes arm artwork retention (SwipeTrackTransitionState), keep the
+    // outgoing bitmap visible while the next cover resolves, then crossfade in place.
+    var shown by remember { mutableStateOf<PlayerDisplayedArtwork?>(null) }
+    var incoming by remember { mutableStateOf<PlayerDisplayedArtwork?>(null) }
+    val fade = remember { androidx.compose.animation.core.Animatable(1f) }
+    var lastSnapNonce by remember {
         androidx.compose.runtime.mutableIntStateOf(snapToCurrentArtworkNonce)
     }
-    var snapPending by remember(artworkTrackKey) { mutableStateOf(false) }
+    var snapPending by remember { mutableStateOf(false) }
+    var layersTrackKey by remember { mutableStateOf<String?>(null) }
+    var incomingIsSwipeFade by remember { mutableStateOf(false) }
     val isUnavailable = target == null &&
         coverState is AlbumArtworkRepository.State.Unavailable &&
         provisionalRawUrl == null
 
-    LaunchedEffect(artworkTrackKey, target?.identity, target?.bitmap, snapToCurrentArtworkNonce, isUnavailable) {
+    val snapRequestedNow = snapToCurrentArtworkNonce != lastSnapNonce
+    val swipeRetaining = !snapRequestedNow && !snapPending &&
+        swipeTransitionState?.shouldRetainArtwork(
+            android.os.SystemClock.uptimeMillis(),
+            coverTrackKey,
+        ) == true
+    val layersUsable = layersTrackKey == coverTrackKey || swipeRetaining
+
+    // Render an already-ready target on the very first composition (no one-frame placeholder
+    // flash). A carousel handoff (button slide) draws its ready target immediately; a swipe keeps
+    // its retained outgoing base on screen until the incoming crossfade takes over.
+    val snapDue = (snapPending || snapRequestedNow) && target != null
+    val visible = when {
+        isUnavailable -> null
+        snapDue -> target
+        layersUsable -> shown ?: target
+        else -> target
+    }
+    val visibleIncoming = if (!isUnavailable && !snapDue && layersUsable) incoming else null
+
+    LaunchedEffect(
+        coverTrackKey,
+        artworkTrackKey,
+        target?.identity,
+        target?.bitmap,
+        snapToCurrentArtworkNonce,
+        isUnavailable,
+    ) {
         if (snapToCurrentArtworkNonce != lastSnapNonce) {
             lastSnapNonce = snapToCurrentArtworkNonce
             snapPending = true
         }
-        if (target == null && !isUnavailable) {
-            // The new track's validated cover is still resolving: retain previous artwork and
-            // keep any carousel handoff snap pending so the new cover appears directly once ready.
+        val nowMs = android.os.SystemClock.uptimeMillis()
+        val snapRequested = snapPending
+        val retainForSwipe = !snapRequested &&
+            swipeTransitionState?.shouldRetainArtwork(nowMs, coverTrackKey) == true
+        val keyMatches = layersTrackKey == coverTrackKey
+
+        // Non-swipe track change (auto-advance, unanimated skip, button-slide handoff): drop the
+        // previous track's layers immediately so its cover can never sit under the new title.
+        if (!retainForSwipe && !keyMatches) {
+            incomingIsSwipeFade = false
+            fade.snapTo(1f)
+            when {
+                isUnavailable -> {
+                    shown = null
+                    incoming = null
+                    layersTrackKey = coverTrackKey
+                    snapPending = false
+                }
+                target != null -> {
+                    shown = target
+                    incoming = null
+                    layersTrackKey = coverTrackKey
+                    snapPending = false
+                }
+                else -> {
+                    // Cover still resolving: show placeholder now; keep a pending handoff snap so
+                    // the cover appears directly once it is ready.
+                    shown = null
+                    incoming = null
+                    layersTrackKey = coverTrackKey
+                }
+            }
             return@LaunchedEffect
         }
-        val snap = snapPending
+
+        if (isUnavailable) {
+            // Genuinely unavailable track: clear retained layers so the neutral placeholder shows.
+            incomingIsSwipeFade = false
+            fade.snapTo(1f)
+            shown = null
+            incoming = null
+            layersTrackKey = coverTrackKey
+            snapPending = false
+            if (retainForSwipe) swipeTransitionState?.consumeArtworkRetention(coverTrackKey)
+            return@LaunchedEffect
+        }
+
+        if (target == null) {
+            // New artwork is still resolving. A swipe keeps the outgoing layers visible and the
+            // retention armed, so the crossfade starts the instant the bitmap becomes ready.
+            return@LaunchedEffect
+        }
+
+        val snap = snapPending && !retainForSwipe
         snapPending = false
+        val currentLayers = if (keyMatches || retainForSwipe) {
+            ArtworkCrossfadeLayers(shown = shown, incoming = incoming)
+        } else {
+            ArtworkCrossfadeLayers()
+        }
         val decision = resolveArtworkCrossfade(
-            current = ArtworkCrossfadeLayers(shown = shown, incoming = incoming),
+            current = currentLayers,
             next = target,
             identityOf = { it.identity },
-            unavailable = isUnavailable,
+            unavailable = false,
             snap = snap,
             incomingProgress = fade.value,
         )
+        val swipeFade = retainForSwipe &&
+            decision.fadeDirective == ArtworkFadeDirective.START_INCOMING_FROM_ZERO
         when (decision.fadeDirective) {
             ArtworkFadeDirective.SNAP_VISIBLE -> {
                 // Apply the layer swap and opaque fade together so no frame can show the
                 // incoming cover at a stale alpha (e.g. a full-alpha flash before a fade).
+                fade.snapTo(1f)
+                incomingIsSwipeFade = false
                 shown = decision.layers.shown
                 incoming = decision.layers.incoming
-                fade.snapTo(1f)
             }
             ArtworkFadeDirective.START_INCOMING_FROM_ZERO -> {
                 // Snap to transparent BEFORE publishing the incoming layer so the first composed
                 // frame of the new cover starts at alpha 0 over the retained previous cover.
                 fade.snapTo(0f)
+                incomingIsSwipeFade = swipeFade
                 shown = decision.layers.shown
                 incoming = decision.layers.incoming
             }
@@ -12613,18 +12700,33 @@ private fun PlayerArtworkSteadyCard(
                 }
             }
         }
+        layersTrackKey = coverTrackKey
+        if (retainForSwipe) swipeTransitionState?.consumeArtworkRetention(coverTrackKey)
     }
 
     // Animate only the incoming layer's alpha over the retained base. Keying on the incoming
     // identity (not the object/bitmap) lets a same-identity sharper decode swap into the fading
-    // layer without restarting the animation or resetting the alpha.
+    // layer without restarting the animation or resetting the alpha. Swipe crossfades wait out
+    // the remaining metadata lead-in, then dissolve over the Apple Music-style artwork duration.
     LaunchedEffect(incoming?.identity) {
         val currentIdentity = incoming?.identity ?: return@LaunchedEffect
+        val swipeFade = incomingIsSwipeFade
+        val trackAtStart = coverTrackKey
         fade.snapTo(0f)
+        if (swipeFade) {
+            val remaining = swipeTransitionState?.swipeArtworkStartDelayRemainingMs(
+                android.os.SystemClock.uptimeMillis()
+            ) ?: 0L
+            if (remaining > 0L) delay(remaining)
+        }
         fade.animateTo(
             targetValue = 1f,
             animationSpec = tween(
-                durationMillis = PLAYER_ARTWORK_CROSSFADE_MS,
+                durationMillis = if (swipeFade) {
+                    SwipeTrackTransitionState.SWIPE_ARTWORK_FADE_MS
+                } else {
+                    PLAYER_ARTWORK_CROSSFADE_MS
+                },
                 easing = FastOutSlowInEasing,
             ),
         )
@@ -12632,20 +12734,12 @@ private fun PlayerArtworkSteadyCard(
         if (finished != null && finished.identity == currentIdentity) {
             shown = finished
             incoming = null
+            incomingIsSwipeFade = false
+            layersTrackKey = trackAtStart
             fade.snapTo(1f)
         }
     }
 
-    // Render an already-ready target on the very first composition (no one-frame placeholder
-    // flash); the effect then records it as the retained `shown` layer. A carousel handoff
-    // also draws its ready target in the very first frame (instead of the outgoing cover)
-    // so clearing the centred preview reveals the incoming cover in the same frame.
-    val snapDue = (snapPending || snapToCurrentArtworkNonce != lastSnapNonce) && target != null
-    val visible = when {
-        isUnavailable -> null
-        snapDue -> target
-        else -> shown ?: target
-    }
     // Publish only covers that were actually drawn so carousel previews can retain the last
     // visible cover (not merely the latest query, which may still be resolving) as fallback.
     LaunchedEffect(visible?.coverUrl) {
@@ -12676,7 +12770,7 @@ private fun PlayerArtworkSteadyCard(
                     contentScale = contentScale,
                     modifier = Modifier.fillMaxSize(),
                 )
-                val incomingArt = incoming
+                val incomingArt = visibleIncoming
                 if (incomingArt != null) {
                     PlayerArtworkBitmapLayer(
                         bitmap = incomingArt.bitmap,
