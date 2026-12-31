@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.59** (`versionCode 68`) · Package: `com.nocturne.music`
+Current release: **v1.8.60** (`versionCode 69`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -237,6 +237,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/HOT_PICKS_REDESIGN_V1.8.53.md`](docs/HOT_PICKS_REDESIGN_V1.8.53.md) - editorial Hot Picks carousel with real artist portraits, grounded recommendation mixes and queued mix playback
 - [`docs/UI_NAV_ARTIST_SEARCH_V1.8.54.md`](docs/UI_NAV_ARTIST_SEARCH_V1.8.54.md) - refined bottom dock with standalone Search pill, browsing-screen navigation, direct recent-search actions, smooth artist scrolling, snapping Top Songs and Now Playing overlay suppression
 - [`docs/NOW_PLAYING_MINIPLAYER_V1.8.55.md`](docs/NOW_PLAYING_MINIPLAYER_V1.8.55.md) - status-bar-free edge-to-edge Now Playing, full-width shorter mini-player and icon-only mini-player Play/Pause
+- [`docs/HOT_PICKS_VARIANTS_MANUAL_RECENTS_V1.8.60.md`](docs/HOT_PICKS_VARIANTS_MANUAL_RECENTS_V1.8.60.md) - four genuinely distinct Hot Picks cover archetypes and manual-only Recently Played
 - [`docs/SEEKBAR_BUFFERING_V1.8.51.md`](docs/SEEKBAR_BUFFERING_V1.8.51.md) - cleaner Now Playing top bar, thumb-less seekbar and seekbar buffering shimmer
 - [`docs/SWIPE_TRANSITION_V1.8.50.md`](docs/SWIPE_TRANSITION_V1.8.50.md) - Apple Music-style swipe track transition (metadata fade first, stationary artwork crossfade)
 - [`docs/UPDATE_BRIDGE_V1.8.49.md`](docs/UPDATE_BRIDGE_V1.8.49.md) — restored in-app installer and legacy v1.8.47 update bridge at `Sloth2404/Nocturne`

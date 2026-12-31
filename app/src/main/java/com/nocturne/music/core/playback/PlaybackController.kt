@@ -201,8 +201,31 @@ class PlaybackController @Inject constructor(
     
     // History Tracking State
     private var currentTrackIdForHistory: String? = null
+    private var currentQueueEntryForHistory: String? = null
     private var playbackMillisForCurrentTrack = 0L
     private var hasAddedToHistoryForCurrentTrack = false
+    /**
+     * True only when the currently playing queue entry was started by an explicit user action
+     * (tap/play/shuffle/next/previous/queue pick/widget) rather than auto-advance, radio tail or
+     * automix continuation. Used to keep Home's Recently Played limited to manual song plays.
+     */
+    private var manualPlayForCurrentTrack = false
+    /**
+     * Queue entry ids the user explicitly chose to play. Consumed once when that entry becomes
+     * the active track; entries that only play through natural queue advancement are never added.
+     */
+    private val manualPlayTracker = ManualPlayTracker()
+
+    private fun MediaItem.manualPlayEntryKey(): String? =
+        takeIf { mediaId.isNotBlank() }?.let { queueEntryId().ifBlank { mediaId } }
+
+    private fun markManualPlay(item: MediaItem?) {
+        manualPlayTracker.mark(item?.manualPlayEntryKey())
+    }
+
+    private fun consumeManualPlay(item: MediaItem?): Boolean =
+        manualPlayTracker.consume(item?.manualPlayEntryKey())
+
     // Speed dial: remembers which queue entries already counted as a play (bounded LRU-ish set),
     // so optimistic state updates and the player's transition callback never double-count.
     private val speedDialRecordedEntryIds = LinkedHashSet<String>()
@@ -788,10 +811,15 @@ class PlaybackController @Inject constructor(
 
         // History tracking and Canvas reset for new track
         val newTrackId = mediaItem?.mediaId
-        if (newTrackId != currentTrackIdForHistory) {
+        val newQueueEntry = mediaItem?.queueEntryId()
+        if (newTrackId != currentTrackIdForHistory || newQueueEntry != currentQueueEntryForHistory) {
             currentTrackIdForHistory = newTrackId
+            currentQueueEntryForHistory = newQueueEntry
             playbackMillisForCurrentTrack = 0L
             hasAddedToHistoryForCurrentTrack = false
+            // Manual-play provenance is consumed exactly once for the entry that actually starts.
+            // Auto-advance / radio / automix entries were never marked, so they resolve to false.
+            manualPlayForCurrentTrack = consumeManualPlay(mediaItem)
             recordTrackPlayForSpeedDial(mediaItem)
 
             currentCanvasJob?.cancel()
@@ -1052,7 +1080,14 @@ class PlaybackController @Inject constructor(
                                 uploader = artist,
                                 thumbnailUrl = artwork
                             )
-                            historyRepository.addTrack(searchResult, "auto")
+                            historyRepository.addTrack(
+                                searchResult,
+                                if (manualPlayForCurrentTrack) {
+                                    com.nocturne.music.core.data.HISTORY_SOURCE_MANUAL
+                                } else {
+                                    com.nocturne.music.core.data.HISTORY_SOURCE_AUTO
+                                }
+                            )
                         }
                     }
                 }
@@ -1167,6 +1202,7 @@ class PlaybackController @Inject constructor(
         resumeAfterRestore = false
         restoreQueueJob?.cancel()
         val targetItem = mediaItem.withQueueEntryId() // Original artworkUri preserved — identity owned by ArtworkRepository.
+        markManualPlay(targetItem)
         recordTrackPlayForSpeedDial(targetItem)
         mediaController?.shuffleModeEnabled = false
         _currentPosition.value = 0L
@@ -1263,6 +1299,9 @@ class PlaybackController @Inject constructor(
         }
         val startItem = finalQueue.first()
         val finalStartIndex = 0
+        // Only the explicitly selected start item of a playlist/album/mix is a manual play;
+        // tracks reached later through natural queue advancement stay automatic.
+        markManualPlay(startItem)
         recordTrackPlayForSpeedDial(startItem)
 
         val isVideo = startItem.isVideo
@@ -1384,6 +1423,7 @@ class PlaybackController @Inject constructor(
             val currentIdx = controller.currentMediaItemIndex
             
             val taggedItem = mediaItem.asManualEntry()
+            markManualPlay(taggedItem)
 
             // Find insertion point: append after the last user-queued track (FIFO order)
             var targetIndex = if (currentIdx >= 0) currentIdx + 1 else count
@@ -1445,7 +1485,9 @@ class PlaybackController @Inject constructor(
     fun addToQueueNext(mediaItem: androidx.media3.common.MediaItem) {
         mediaController?.let { controller ->
             val nextIndex = if (controller.mediaItemCount > 0) controller.currentMediaItemIndex + 1 else 0
-            controller.addMediaItem(nextIndex, mediaItem.asManualEntry())
+            val tagged = mediaItem.asManualEntry()
+            markManualPlay(tagged)
+            controller.addMediaItem(nextIndex, tagged)
         }
     }
 
@@ -1469,6 +1511,7 @@ class PlaybackController @Inject constructor(
             val timelineIndex = resolveTimelineIndex(controller, index)
             if (timelineIndex != null && timelineIndex in 0 until controller.mediaItemCount) {
                 val target = controller.getMediaItemAt(timelineIndex)
+                markManualPlay(target)
                 val prevState = _playbackState.value
                 val isTrackSwitch = !prevState.nowPlaying.mediaId.isNullOrBlank() &&
                     prevState.nowPlaying.mediaId != target.mediaId
@@ -1524,6 +1567,8 @@ class PlaybackController @Inject constructor(
         }
         val atPlaylistEnd = queueManager.currentContext()?.continuesAfterPlaylist == true &&
             controller?.hasNextMediaItem() == false
+        // A user-pressed Next explicitly chooses the upcoming queue entry.
+        markManualPlay(nextItem)
         if (atPlaylistEnd || userPreferencesManager.crossfadeEnabled || userPreferencesManager.automixEnabled) {
             recordPendingSkipDirection(1, nextItem?.mediaId)
             controller?.sendCustomCommand(
@@ -1561,6 +1606,8 @@ class PlaybackController @Inject constructor(
                 controller.getMediaItemAt(prevIdx)
             } else null
         } else null
+        // Switching to the previous queue entry is a manual play; restarting the current song is not.
+        markManualPlay(prevItem)
         if (!forcePreviousTrack || prevItem != null) {
             _currentPosition.value = 0L
         }

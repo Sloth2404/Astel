@@ -42,6 +42,8 @@ data class HomeHotPickCard(
     val kind: HomeHotPickKind,
     val eyebrow: String,
     val title: String,
+    /** Optional third editorial line used by the graphic fresh-finds layout. */
+    val description: String? = null,
     val visuals: List<HomeHotPickVisual>,
     val tracks: List<HomeTrack>,
 )
@@ -670,11 +672,21 @@ object HomeEditorialComposer {
                 }
             }
 
+            val description: String? = when (plan.kind) {
+                HomeHotPickKind.FRESH_FINDS -> if (hasListening || hasRotation) {
+                    "Fresh tracks shaped by your listening."
+                } else {
+                    "New releases and discoveries to explore."
+                }
+                else -> null
+            }
+
             HomeHotPickCard(
                 id = "hot_pick_${plan.kind.name.lowercase()}_${anchor?.portrait?.key ?: "mix"}_$index",
                 kind = plan.kind,
                 eyebrow = eyebrow,
                 title = title,
+                description = description,
                 visuals = visuals,
                 tracks = slice,
             )
@@ -711,91 +723,53 @@ object HomeEditorialComposer {
         return visuals
     }
 
+    /**
+     * Home's Recently Played shows only songs the listener explicitly started (tap, Play/Shuffle,
+     * Next/Previous, queue pick, widget). Tracks reached only through queue auto-advance, radio
+     * continuation or automix are recorded in full listening history but never surface here.
+     * Speed-dial statistics are intentionally not merged: they include every auto-advanced track
+     * and container sessions, which is what previously flooded this row.
+     */
+    @Suppress("UNUSED_PARAMETER")
     private fun composeRecentlyPlayed(
         history: List<HistoryItem>,
         speedDialEntries: List<SpeedDialEntry>,
     ): List<HomeRecentItem> {
         val items = LinkedHashMap<String, HomeRecentItem>()
 
-        history.sortedByDescending { it.timestampMs }.forEach { item ->
-            val result = item.result
-            val id = result.videoId.trim()
-            if (id.isBlank() || result.title.isBlank()) return@forEach
-            val title = result.title.trim()
-            val artist = result.uploader.trim()
-                .takeUnless { it.equals("Unknown", ignoreCase = true) }
-                .orEmpty()
-            val artwork = homeHighResArtworkUrl(result.thumbnailUrl)
-            val existing = items[id]
-            items[id] = HomeRecentItem(
-                id = id,
-                title = title,
-                subtitle = artist.ifBlank { "Song" },
-                artworkUrl = artwork,
-                type = SpeedDialType.TRACK,
-                timestampMs = maxOf(existing?.timestampMs ?: 0L, item.timestampMs),
-                track = HomeTrack(
-                    videoId = id,
+        history
+            .asSequence()
+            .filter { it.isManualPlay }
+            .sortedByDescending { it.timestampMs }
+            .forEach { item ->
+                val result = item.result
+                val id = result.videoId.trim()
+                if (id.isBlank() || result.title.isBlank()) return@forEach
+                val title = result.title.trim()
+                val artist = result.uploader.trim()
+                    .takeUnless { it.equals("Unknown", ignoreCase = true) }
+                    .orEmpty()
+                val artwork = homeHighResArtworkUrl(result.thumbnailUrl)
+                val existing = items[id]
+                items[id] = HomeRecentItem(
+                    id = id,
                     title = title,
-                    artist = artist,
-                    thumbnailUrl = artwork,
-                    durationSeconds = result.durationSeconds,
-                    isOfficial = true,
-                    type = result.type.ifBlank { "song" },
-                    browseId = null,
-                ),
-            )
-        }
-
-        speedDialEntries.forEach { entry ->
-            val id = entry.id.trim()
-            if (id.isBlank()) return@forEach
-            val existing = items[id]
-            when (entry.type) {
-                SpeedDialType.TRACK -> {
-                    if (existing == null) {
-                        val title = entry.title.trim()
-                        if (title.isNotBlank()) {
-                            items[id] = HomeRecentItem(
-                                id = id,
-                                title = title,
-                                subtitle = "Song",
-                                artworkUrl = homeHighResArtworkUrl(entry.artworkUrl),
-                                type = SpeedDialType.TRACK,
-                                timestampMs = entry.lastPlayedAt,
-                                track = HomeTrack(
-                                    videoId = id,
-                                    title = title,
-                                    artist = "",
-                                    thumbnailUrl = entry.artworkUrl,
-                                    durationSeconds = 0,
-                                    isOfficial = true,
-                                    type = "song",
-                                    browseId = null,
-                                ),
-                            )
-                        }
-                    } else {
-                        items[id] = existing.copy(timestampMs = maxOf(existing.timestampMs, entry.lastPlayedAt))
-                    }
-                }
-                else -> {
-                    val title = entry.title.trim()
-                    if (existing == null && title.isNotBlank()) {
-                        items[id] = HomeRecentItem(
-                            id = id,
-                            title = title,
-                            subtitle = homeRecentTypeLabel(entry.type),
-                            artworkUrl = homeHighResArtworkUrl(entry.artworkUrl),
-                            type = entry.type,
-                            timestampMs = entry.lastPlayedAt,
-                        )
-                    } else if (existing != null) {
-                        items[id] = existing.copy(timestampMs = maxOf(existing.timestampMs, entry.lastPlayedAt))
-                    }
-                }
+                    subtitle = artist.ifBlank { "Song" },
+                    artworkUrl = artwork,
+                    type = SpeedDialType.TRACK,
+                    timestampMs = maxOf(existing?.timestampMs ?: 0L, item.timestampMs),
+                    track = HomeTrack(
+                        videoId = id,
+                        title = title,
+                        artist = artist,
+                        thumbnailUrl = artwork,
+                        durationSeconds = result.durationSeconds,
+                        isOfficial = true,
+                        type = result.type.ifBlank { "song" },
+                        browseId = null,
+                    ),
+                )
             }
-        }
 
         return items.values
             .sortedWith(compareByDescending<HomeRecentItem> { it.timestampMs }.thenBy { it.title.lowercase() })

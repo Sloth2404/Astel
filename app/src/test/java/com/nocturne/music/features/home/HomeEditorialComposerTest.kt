@@ -46,6 +46,7 @@ class HomeEditorialComposerTest {
         artist: String = "Artist $id",
         timestampMs: Long,
         playCount: Int = 1,
+        source: String = "home",
     ) = HistoryItem(
         result = SearchResult(
             videoId = id,
@@ -57,7 +58,7 @@ class HomeEditorialComposerTest {
         ),
         timestamp = "",
         timestampMs = timestampMs,
-        source = "home",
+        source = source,
         playCount = playCount,
     )
 
@@ -119,31 +120,41 @@ class HomeEditorialComposerTest {
     }
 
     @Test
-    fun `recently played merges reactive history and speed dial in newest first order`() {
+    fun `recently played only includes songs started manually by the user`() {
         val history = listOf(
-            historyItem("h1", timestampMs = 100L),
-            historyItem("h2", title = "Second", artist = "Singer", timestampMs = 300L, playCount = 4),
+            historyItem("manual_new", timestampMs = 300L, source = "manual"),
+            historyItem("auto_new", title = "Auto Advanced", timestampMs = 400L, source = "auto"),
+            historyItem("manual_old", timestampMs = 100L, source = "search"),
+            historyItem("auto_old", title = "Radio Tail", timestampMs = 500L, source = "auto"),
         )
+        // Speed dial contains auto-advanced tracks and container sessions; none may leak into
+        // Recently Played, which is strictly manual song plays.
         val speedDial = listOf(
-            speedDial("h1", lastPlayedAt = 500L),
-            speedDial("MPREb_album1", title = "Midnight Album", type = SpeedDialType.ALBUM, lastPlayedAt = 400L),
-            speedDial("UCartist1", title = "The Weeknd", type = SpeedDialType.ARTIST, lastPlayedAt = 200L),
+            speedDial("manual_new", lastPlayedAt = 900L),
+            speedDial("MPREb_album1", title = "Midnight Album", type = SpeedDialType.ALBUM, lastPlayedAt = 800L),
+            speedDial("UCartist1", title = "The Weeknd", type = SpeedDialType.ARTIST, lastPlayedAt = 700L),
             speedDial("d1", title = "Only in speed dial", lastPlayedAt = 600L),
         )
 
         val recent = HomeEditorialComposer.compose(emptyList(), history, speedDial, emptyList()).recentlyPlayed
 
-        assertEquals(listOf("d1", "h1", "MPREb_album1", "h2", "UCartist1"), recent.map { it.id })
-        val enrichedTrack = recent.first { it.id == "h1" }
-        assertEquals(500L, enrichedTrack.timestampMs)
-        assertEquals("Artist h1", enrichedTrack.subtitle)
+        assertEquals(listOf("manual_new", "manual_old"), recent.map { it.id })
+        val enrichedTrack = recent.first { it.id == "manual_new" }
+        assertEquals(300L, enrichedTrack.timestampMs)
+        assertEquals("Artist manual_new", enrichedTrack.subtitle)
         assertEquals(SpeedDialType.TRACK, enrichedTrack.type)
         assertNotNull(enrichedTrack.track)
+        assertTrue(recent.all { it.type == SpeedDialType.TRACK && it.track != null })
+    }
 
-        val album = recent.first { it.id == "MPREb_album1" }
-        assertEquals("Album", album.subtitle)
-        assertEquals(SpeedDialType.ALBUM, album.type)
-        assertNull(album.track)
+    @Test
+    fun `recently played hides entirely when every play was automatic`() {
+        val history = listOf(
+            historyItem("a1", timestampMs = 200L, source = "auto"),
+            historyItem("a2", timestampMs = 300L, source = "auto"),
+        )
+        val recent = HomeEditorialComposer.compose(emptyList(), history, emptyList(), emptyList()).recentlyPlayed
+        assertTrue(recent.isEmpty())
     }
 
     @Test
@@ -410,6 +421,12 @@ class HomeEditorialComposerTest {
             }
         }
         assertEquals(picks.cards.size, picks.cards.map { it.id }.toSet().size)
+        // Every card in the carousel uses a different editorial archetype and the graphic
+        // fresh-finds cover carries its supporting line.
+        assertEquals(4, picks.cards.map { it.kind }.toSet().size)
+        assertEquals(HomeHotPickKind.FRESH_FINDS, picks.cards[3].kind)
+        assertNotNull(picks.cards[3].description)
+        assertNull(picks.cards[0].description)
     }
 
     @Test

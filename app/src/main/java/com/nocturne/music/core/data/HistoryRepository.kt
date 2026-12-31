@@ -20,13 +20,39 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
+const val HISTORY_SOURCE_MANUAL = "manual"
+const val HISTORY_SOURCE_AUTO = "auto"
+
+/**
+ * Resolves the persisted `lastSource` for an incoming play.
+ *
+ * An automatic continuation (queue auto-advance, radio, automix) must never erase the fact that
+ * the song was previously started manually by the user: manual entries stay visible in Home's
+ * Recently Played. Conversely, an automatically-only song remains `auto` until the user starts
+ * it explicitly. Non-auto legacy sources (`home`, `search`, ...) were always manual contexts and
+ * therefore count as manual as well.
+ */
+internal fun resolveHistoryOrigin(previousSource: String?, incomingSource: String): String {
+    val incoming = incomingSource.trim().lowercase().ifBlank { HISTORY_SOURCE_MANUAL }
+    if (incoming == HISTORY_SOURCE_AUTO && !previousSource.isNullOrBlank() &&
+        !previousSource.equals(HISTORY_SOURCE_AUTO, ignoreCase = true)
+    ) {
+        return previousSource
+    }
+    return incoming
+}
+
 data class HistoryItem(
     val result: SearchResult,
     val timestamp: String,
     val timestampMs: Long,
     val source: String = "home",
     val playCount: Int = 1
-)
+) {
+    /** True when this song was started by an explicit user action, not by auto-advance/radio. */
+    val isManualPlay: Boolean
+        get() = !source.equals(HISTORY_SOURCE_AUTO, ignoreCase = true)
+}
 
 @Singleton
 class HistoryRepository @Inject constructor(
@@ -66,8 +92,19 @@ class HistoryRepository @Inject constructor(
                     }
                 }
                 val count = (previous?.playCount ?: 0) + 1
-                val origin = if (previous?.lastSource == "search") "search" else source
-                historyDao.recordPlay(HistoryEntity.fromSearchResult(result, now, timestamp, count, origin), previous?.videoId)
+                val origin = resolveHistoryOrigin(previous?.lastSource, source)
+                // An automatic continuation of a manually played song keeps that song's manual
+                // play timestamp, so it cannot jump to the top of Recently Played without a new
+                // explicit user play. Auto-only songs still refresh normally for full history.
+                val keepManualTimestamp = source.equals(HISTORY_SOURCE_AUTO, ignoreCase = true) &&
+                    previous != null &&
+                    !previous.lastSource.equals(HISTORY_SOURCE_AUTO, ignoreCase = true)
+                val recordedAtMs = if (keepManualTimestamp) previous?.timestampMs ?: now else now
+                val recordedAtText = if (keepManualTimestamp) previous?.timestampStr ?: timestamp else timestamp
+                historyDao.recordPlay(
+                    HistoryEntity.fromSearchResult(result, recordedAtMs, recordedAtText, count, origin),
+                    previous?.videoId
+                )
             } catch (e: android.database.sqlite.SQLiteException) {
                 com.nocturne.music.core.utils.NocturneLog.w("HistoryRepository", "Could not save playback history", e)
             }
