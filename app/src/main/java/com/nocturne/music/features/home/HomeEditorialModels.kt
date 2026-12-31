@@ -9,9 +9,47 @@ import com.nocturne.music.core.utils.TrackNormalizer
 import com.nocturne.music.features.home.domain.model.HomeShelf
 import com.nocturne.music.features.home.domain.model.HomeTrack
 
+enum class HomeHotPickKind {
+    /** An artist from the listener's rotation paired with similar-artist discovery picks. */
+    SIMILAR_ARTISTS,
+    /** New music shaped by the listener's listening profile. */
+    DISCOVERY,
+    /** Related artists and another slice of fresh recommendations. */
+    ROTATION,
+    /** A fresh-track mix using the next slice of recommendations. */
+    FRESH_FINDS,
+}
+
+/**
+ * One circular artwork element on a Hot Picks editorial card. It is either a real artist portrait
+ * from the catalog or real track artwork; [label] is only used for accessibility.
+ */
+@Immutable
+data class HomeHotPickVisual(
+    val id: String,
+    val label: String,
+    val artworkUrl: String,
+)
+
+/**
+ * A Hot Picks editorial recommendation mix. [eyebrow] and [title] form the two-line hierarchy,
+ * [visuals] holds one prominent artwork followed by up to two supporting pieces, and [tracks] are
+ * the real playable recommendations queued when the card is opened.
+ */
+@Immutable
+data class HomeHotPickCard(
+    val id: String,
+    val kind: HomeHotPickKind,
+    val eyebrow: String,
+    val title: String,
+    val visuals: List<HomeHotPickVisual>,
+    val tracks: List<HomeTrack>,
+)
+
 @Immutable
 data class HomeHotPicks(
     val tracks: List<HomeTrack>,
+    val cards: List<HomeHotPickCard> = emptyList(),
 )
 
 /**
@@ -156,7 +194,8 @@ fun continueListeningStatus(
  * Pure composition of the editorial Home sections from existing repositories.
  *
  * The composer performs no I/O and never fabricates statistics:
- *  - Hot Picks come from the discovery shelf (quick picks, then curated/remote fallbacks);
+ *  - Hot Picks come from the discovery shelf (quick picks, then curated/remote fallbacks) and are
+ *    shaped into up to four editorial mixes anchored only by grounded artists;
  *  - Recently Played merges the reactive listening history with the speed dial, newest first;
  *  - Made for You only contains real local collections and cached history-driven mix shelves;
  *  - Favourite Artists uses artist entries that can open the existing artist profile;
@@ -184,7 +223,7 @@ object HomeEditorialComposer {
         speedDialEntries: List<SpeedDialEntry>,
         playlists: List<HomeCollectionSnapshot>,
     ): HomeEditorial {
-        val hotPicks = composeHotPicks(shelves)
+        val hotPicks = composeHotPicks(shelves, history, speedDialEntries)
         val pickKeys = hotPicks?.tracks
             ?.mapTo(HashSet()) { TrackNormalizer.createTrackKey(it.title, it.artist) }
             .orEmpty()
@@ -222,7 +261,93 @@ object HomeEditorialComposer {
         }
     }
 
-    private fun composeHotPicks(shelves: List<HomeShelf>): HomeHotPicks? {
+    private data class ListenerArtist(
+        val key: String,
+        val name: String,
+        val plays: Int,
+        val lastPlayedMs: Long,
+    )
+
+    private data class ArtistPortrait(
+        val key: String,
+        val name: String,
+        val artworkUrl: String,
+        val browseId: String?,
+    ) {
+        fun toVisual(): HomeHotPickVisual = HomeHotPickVisual(
+            id = "artist:${browseId ?: key}",
+            label = name,
+            artworkUrl = artworkUrl,
+        )
+    }
+
+    private data class HotPickAnchor(
+        val portrait: ArtistPortrait,
+        val personal: Boolean,
+        val fromRotation: Boolean,
+        val matchedPickIndex: Int?,
+    )
+
+    private data class HotPickPlan(
+        val kind: HomeHotPickKind,
+        val anchor: HotPickAnchor?,
+        val reservedPickIndex: Int?,
+    )
+
+    private const val MAX_HOT_PICK_CARDS = 4
+    private val HOME_TOPIC_SUFFIX = Regex("""(?i)\s*-\s*topic\b""")
+    private val ARTIST_CREDIT_SPLIT = Regex(
+        """(?i)\s*(?:,|&|;|/|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*"""
+    )
+    private val NON_ARTIST_NAMES = setOf(
+        "unknown", "unknown artist", "artist", "various artists", "topic", "auto generated",
+    )
+
+    private fun cleanArtistName(raw: String): String =
+        raw.replace(HOME_TOPIC_SUFFIX, "").trim()
+
+    private fun isUsableArtistName(name: String): Boolean =
+        name.isNotBlank() && name.lowercase().trim() !in NON_ARTIST_NAMES
+
+    private fun hotPickArtistKey(name: String): String =
+        TrackNormalizer.normalizeArtist(name).ifBlank { name.lowercase().trim() }
+
+    /** Normalized keys for the full credit, its individual collaborators and the primary artist. */
+    private fun artistCreditKeys(raw: String): List<String> {
+        val keys = LinkedHashSet<String>()
+        fun add(value: String) {
+            val name = cleanArtistName(value)
+            if (!isUsableArtistName(name)) return
+            val key = hotPickArtistKey(name)
+            if (key.isNotBlank()) keys += key
+        }
+        add(raw)
+        raw.split(ARTIST_CREDIT_SPLIT).forEach { part -> add(part) }
+        return keys.toList()
+    }
+
+    private fun primaryArtistName(raw: String): String {
+        raw.split(ARTIST_CREDIT_SPLIT)
+            .map { cleanArtistName(it) }
+            .firstOrNull { isUsableArtistName(it) }
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+        return cleanArtistName(raw).takeIf { isUsableArtistName(it) } ?: "New voices"
+    }
+
+    private fun realArtworkUrl(raw: String?): String? {
+        val normalized = homeHighResArtworkUrl(raw)
+        return normalized.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+    }
+
+    private fun artistBrowseId(raw: String?): String? =
+        raw?.trim()?.takeIf { it.startsWith("UC") || it.startsWith("FE") }
+
+    private fun composeHotPicks(
+        shelves: List<HomeShelf>,
+        history: List<HistoryItem>,
+        speedDialEntries: List<SpeedDialEntry>,
+    ): HomeHotPicks? {
         val quickPicks = shelves.firstOrNull { it.id == "shelf_quick_picks" }
             ?.takeIf { shelf -> shelf.tracks.any { it.isPlayable() } }
         val source = quickPicks ?: run {
@@ -245,7 +370,345 @@ object HomeEditorialComposer {
             .filter { seenKeys.add(TrackNormalizer.createTrackKey(it.title, it.artist)) }
             .take(MAX_HOT_PICKS)
         if (picks.isEmpty()) return null
-        return HomeHotPicks(tracks = picks)
+        val cards = composeHotPickCards(picks, shelves, history, speedDialEntries)
+        return HomeHotPicks(tracks = picks, cards = cards)
+    }
+
+    private fun buildListenerArtists(
+        history: List<HistoryItem>,
+        speedDialEntries: List<SpeedDialEntry>,
+    ): List<ListenerArtist> {
+        val merged = LinkedHashMap<String, ListenerArtist>()
+        fun add(rawName: String, plays: Int, lastPlayedMs: Long) {
+            val name = cleanArtistName(rawName)
+            if (!isUsableArtistName(name)) return
+            val key = hotPickArtistKey(name)
+            if (key.isBlank()) return
+            val existing = merged[key]
+            if (existing == null) {
+                merged[key] = ListenerArtist(
+                    key = key,
+                    name = name,
+                    plays = plays.coerceAtLeast(0),
+                    lastPlayedMs = lastPlayedMs.coerceAtLeast(0L),
+                )
+            } else {
+                merged[key] = existing.copy(
+                    plays = existing.plays + plays.coerceAtLeast(0),
+                    lastPlayedMs = maxOf(existing.lastPlayedMs, lastPlayedMs),
+                )
+            }
+        }
+
+        history.forEach { item ->
+            add(item.result.uploader, item.playCount.coerceAtLeast(1), item.timestampMs)
+        }
+        speedDialEntries
+            .filter { it.type == SpeedDialType.ARTIST && (it.playCount > 0 || it.lastPlayedAt > 0L) }
+            .forEach { entry ->
+                add(entry.title, entry.playCount.coerceAtLeast(0), entry.lastPlayedAt)
+            }
+        return merged.values
+            .sortedWith(
+                compareByDescending<ListenerArtist> { it.plays }
+                    .thenByDescending { it.lastPlayedMs }
+            )
+            .take(12)
+    }
+
+    /**
+     * Real artist portraits only: the listener's heavy-rotation shelf (artists derived from their
+     * listening), artist speed-dial entries and genuine artist-typed catalog shelves. Track covers
+     * are never promoted to artist portraits; they are only used as supporting card artwork.
+     */
+    private fun buildArtistPortraits(
+        shelves: List<HomeShelf>,
+        speedDialEntries: List<SpeedDialEntry>,
+        listenerArtists: List<ListenerArtist>,
+    ): List<ArtistPortrait> {
+        val pool = LinkedHashMap<String, ArtistPortrait>()
+        fun add(rawName: String, rawArtwork: String?, rawBrowseId: String?) {
+            val name = cleanArtistName(rawName)
+            if (!isUsableArtistName(name)) return
+            val artwork = realArtworkUrl(rawArtwork) ?: return
+            val key = hotPickArtistKey(name)
+            if (key.isBlank()) return
+            val existing = pool[key]
+            if (existing == null) {
+                pool[key] = ArtistPortrait(
+                    key = key,
+                    name = name,
+                    artworkUrl = artwork,
+                    browseId = artistBrowseId(rawBrowseId),
+                )
+            } else if (existing.browseId == null) {
+                artistBrowseId(rawBrowseId)?.let { browseId ->
+                    pool[key] = existing.copy(browseId = browseId)
+                }
+            }
+        }
+
+        shelves.firstOrNull { it.id == "shelf_heavy_rotation" }
+            ?.tracks
+            ?.filter { it.type == "artist" }
+            ?.forEach { track -> add(track.title, track.thumbnailUrl, track.browseId ?: track.videoId) }
+        speedDialEntries
+            .filter { it.type == SpeedDialType.ARTIST }
+            .forEach { entry -> add(entry.title, entry.artworkUrl, entry.id) }
+        shelves.asSequence()
+            .filter { it.id != "shelf_heavy_rotation" }
+            .flatMap { it.tracks.asSequence() }
+            .filter { it.type == "artist" }
+            .forEach { track -> add(track.title, track.thumbnailUrl, track.browseId ?: track.videoId) }
+
+        val ordered = ArrayList<ArtistPortrait>(pool.size)
+        val seen = HashSet<String>()
+        listenerArtists.forEach { artist ->
+            pool[artist.key]?.let { portrait ->
+                if (seen.add(portrait.key)) ordered += portrait
+            }
+        }
+        pool.values.forEach { portrait ->
+            if (seen.add(portrait.key)) ordered += portrait
+        }
+        return ordered
+    }
+
+    /**
+     * Turns real discovery picks into a small set of editorial recommendation mixes.
+     *
+     * Cards only feature artists grounded in the listener's own data (history, speed dial or the
+     * heavy-rotation shelf) or artists actually credited on one of the picks. Each pick is queued
+     * on exactly one card and is never duplicated across cards; copy only claims personalisation
+     * when listening signal exists, otherwise it stays catalog-oriented.
+     */
+    private fun composeHotPickCards(
+        picks: List<HomeTrack>,
+        shelves: List<HomeShelf>,
+        history: List<HistoryItem>,
+        speedDialEntries: List<SpeedDialEntry>,
+    ): List<HomeHotPickCard> {
+        if (picks.isEmpty()) return emptyList()
+        val listenerArtists = buildListenerArtists(history, speedDialEntries)
+        val portraits = buildArtistPortraits(shelves, speedDialEntries, listenerArtists)
+        val portraitByKey = portraits.associateBy { it.key }
+        val listenerKeys = listenerArtists.mapTo(HashSet()) { it.key }
+        val rotationTracks = shelves.firstOrNull { it.id == "shelf_heavy_rotation" }
+            ?.tracks
+            ?.filter { it.type == "artist" }
+            .orEmpty()
+        val rotationKeys = rotationTracks
+            .map { cleanArtistName(it.title) }
+            .filter { isUsableArtistName(it) }
+            .mapTo(HashSet()) { hotPickArtistKey(it) }
+        val rotationPortraits = rotationTracks
+            .mapNotNull { portraitByKey[hotPickArtistKey(cleanArtistName(it.title))] }
+            .distinctBy { it.key }
+
+        val pickCredits = picks.map { artistCreditKeys(it.artist) }
+        fun matchedPickIndex(key: String): Int? =
+            pickCredits.indexOfFirst { key in it }.takeIf { it >= 0 }
+
+        // Grounded anchors only: artists from the listener's own rotation or artists actually
+        // credited on one of the picks. Generic catalog artists never anchor a recommendation card.
+        val anchors = ArrayList<HotPickAnchor>()
+        val anchorKeys = HashSet<String>()
+        fun addAnchor(portrait: ArtistPortrait, fromRotation: Boolean) {
+            if (!anchorKeys.add(portrait.key)) return
+            anchors += HotPickAnchor(
+                portrait = portrait,
+                personal = portrait.key in listenerKeys || portrait.key in rotationKeys,
+                fromRotation = fromRotation || portrait.key in rotationKeys,
+                matchedPickIndex = matchedPickIndex(portrait.key),
+            )
+        }
+        rotationPortraits.forEach { addAnchor(it, fromRotation = true) }
+        listenerArtists.forEach { artist ->
+            portraitByKey[artist.key]?.let { addAnchor(it, fromRotation = artist.key in rotationKeys) }
+        }
+        pickCredits.forEach { credits ->
+            if (credits.isEmpty()) return@forEach
+            val creditSet = credits.toHashSet()
+            portraits.forEach { portrait ->
+                if (portrait.key in creditSet) addAnchor(portrait, fromRotation = false)
+            }
+        }
+
+        val cardCount = minOf(MAX_HOT_PICK_CARDS, picks.size)
+        fun kindForIndex(index: Int): HomeHotPickKind = when (index) {
+            0 -> HomeHotPickKind.SIMILAR_ARTISTS
+            1 -> HomeHotPickKind.DISCOVERY
+            2 -> HomeHotPickKind.ROTATION
+            else -> HomeHotPickKind.FRESH_FINDS
+        }
+
+        val plans = ArrayList<HotPickPlan>(cardCount)
+        val claimedReservedPicks = HashSet<Int>()
+        anchors.forEach { anchor ->
+            if (plans.size >= cardCount) return@forEach
+            val matched = anchor.matchedPickIndex
+            if (matched != null && !claimedReservedPicks.add(matched)) return@forEach
+            plans += HotPickPlan(
+                kind = kindForIndex(plans.size),
+                anchor = anchor,
+                reservedPickIndex = matched,
+            )
+        }
+        while (plans.size < cardCount) {
+            plans += HotPickPlan(kind = kindForIndex(plans.size), anchor = null, reservedPickIndex = null)
+        }
+        if (plans.isEmpty()) return emptyList()
+
+        val baseSize = picks.size / cardCount
+        val remainder = picks.size % cardCount
+        val sliceSizes = IntArray(cardCount) { baseSize + if (it < remainder) 1 else 0 }
+        val sliceIndices = Array(cardCount) { ArrayList<Int>(sliceSizes[it]) }
+        val used = BooleanArray(picks.size)
+        plans.forEachIndexed { index, plan ->
+            plan.reservedPickIndex?.let { pickIndex ->
+                sliceIndices[index] += pickIndex
+                used[pickIndex] = true
+            }
+        }
+        var cursor = 0
+        for (index in 0 until cardCount) {
+            while (sliceIndices[index].size < sliceSizes[index]) {
+                while (cursor < picks.size && used[cursor]) cursor++
+                if (cursor >= picks.size) break
+                sliceIndices[index] += cursor
+                used[cursor] = true
+                cursor++
+            }
+        }
+
+        val hasListening = listenerArtists.isNotEmpty()
+        val hasRotation = rotationKeys.isNotEmpty()
+        val topListenerName = listenerArtists.firstOrNull()?.name
+        val topRotationName = rotationPortraits.firstOrNull()?.name
+
+        return plans.mapIndexed { index, plan ->
+            val slice = sliceIndices[index].sorted().map { picks[it] }
+            val anchor = plan.anchor
+            val slicePortraits = LinkedHashMap<String, ArtistPortrait>()
+            slice.forEach { track ->
+                artistCreditKeys(track.artist).forEach { key ->
+                    portraitByKey[key]?.let { portrait ->
+                        if (portrait.key !in slicePortraits) slicePortraits[portrait.key] = portrait
+                    }
+                }
+            }
+            val visuals = buildHotPickVisuals(
+                anchor = anchor?.portrait,
+                slice = slice,
+                slicePortraits = slicePortraits.values.toList(),
+            )
+            val personalAnchor = anchor?.personal == true
+            val heroName = anchor?.portrait?.name
+                ?: visuals.firstOrNull { it.id.startsWith("artist:") }?.label
+                ?: slice.firstOrNull()?.let { primaryArtistName(it.artist) }
+                ?: "New voices"
+
+            val eyebrow: String
+            val title: String
+            when (plan.kind) {
+                HomeHotPickKind.SIMILAR_ARTISTS -> {
+                    eyebrow = "Featuring $heroName"
+                    title = if (personalAnchor) "$heroName & Similar Artists" else "$heroName & Fresh Finds"
+                }
+                HomeHotPickKind.DISCOVERY -> when {
+                    anchor != null && personalAnchor -> {
+                        eyebrow = if (anchor.fromRotation && anchor.portrait.key !in listenerKeys) {
+                            "Inspired by your rotation"
+                        } else {
+                            "Because you play ${anchor.portrait.name}"
+                        }
+                        title = "New music for you"
+                    }
+                    anchor == null && hasListening -> {
+                        eyebrow = "Because you play ${topListenerName.orEmpty()}"
+                        title = "New music for you"
+                    }
+                    anchor == null && hasRotation -> {
+                        eyebrow = "Inspired by your rotation"
+                        title = "New music for you"
+                    }
+                    else -> {
+                        eyebrow = "Fresh discovery"
+                        title = "Discover new music"
+                    }
+                }
+                HomeHotPickKind.ROTATION -> when {
+                    anchor != null && personalAnchor -> {
+                        eyebrow = if (anchor.fromRotation) "From your rotation" else "In your rotation"
+                        title = "${anchor.portrait.name} & Related Artists"
+                    }
+                    anchor != null -> {
+                        eyebrow = "Worth a listen"
+                        title = "${anchor.portrait.name} & More to Explore"
+                    }
+                    else -> {
+                        eyebrow = "Worth a listen"
+                        title = "Artists worth exploring"
+                    }
+                }
+                HomeHotPickKind.FRESH_FINDS -> {
+                    val fanOf = when {
+                        anchor?.personal == true -> anchor.portrait.name
+                        anchor == null -> topListenerName ?: topRotationName
+                        else -> null
+                    }
+                    eyebrow = when {
+                        fanOf != null -> "For fans of $fanOf"
+                        hasRotation -> "Inspired by your rotation"
+                        else -> "Fresh finds"
+                    }
+                    title = if (hasListening || hasRotation) {
+                        "Fresh tracks picked for you"
+                    } else {
+                        "Fresh tracks to explore"
+                    }
+                }
+            }
+
+            HomeHotPickCard(
+                id = "hot_pick_${plan.kind.name.lowercase()}_${anchor?.portrait?.key ?: "mix"}_$index",
+                kind = plan.kind,
+                eyebrow = eyebrow,
+                title = title,
+                visuals = visuals,
+                tracks = slice,
+            )
+        }
+    }
+
+    private fun buildHotPickVisuals(
+        anchor: ArtistPortrait?,
+        slice: List<HomeTrack>,
+        slicePortraits: List<ArtistPortrait>,
+    ): List<HomeHotPickVisual> {
+        val visuals = ArrayList<HomeHotPickVisual>(3)
+        fun add(visual: HomeHotPickVisual) {
+            if (visuals.size >= 3) return
+            if (visual.artworkUrl.isBlank()) return
+            if (visuals.any { it.id == visual.id || it.artworkUrl == visual.artworkUrl }) return
+            visuals += visual
+        }
+
+        anchor?.let { add(it.toVisual()) }
+        slicePortraits.forEach { portrait -> add(portrait.toVisual()) }
+        slice.forEach { track ->
+            val artwork = realArtworkUrl(track.thumbnailUrl) ?: return@forEach
+            val artist = cleanArtistName(track.artist)
+            val label = if (isUsableArtistName(artist)) artist else track.title.trim()
+            add(
+                HomeHotPickVisual(
+                    id = "track:${track.videoId}",
+                    label = label.ifBlank { "Track artwork" },
+                    artworkUrl = artwork,
+                )
+            )
+        }
+        return visuals
     }
 
     private fun composeRecentlyPlayed(

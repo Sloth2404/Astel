@@ -148,6 +148,21 @@ fun ListenNowScreen(
         }
     }
 
+    val handleHotPickClick: (HomeHotPickCard) -> Unit = { card ->
+        if (card.tracks.isNotEmpty()) {
+            onTrackLoadingChanged(true)
+            viewModel.playPlaylist(
+                tracks = card.tracks,
+                startIndex = 0,
+                onTrackStart = { onTrackLoadingChanged(false) },
+                onError = { message ->
+                    onTrackLoadingChanged(false)
+                    showError(message)
+                },
+            )
+        }
+    }
+
     val handleRecentClick: (HomeRecentItem) -> Unit = { item ->
         when (item.type) {
             SpeedDialType.TRACK -> item.track?.let(::playHomeTrack)
@@ -277,8 +292,8 @@ fun ListenNowScreen(
                                 picks = picks,
                                 activeTrackId = activeTrackId,
                                 isPlaying = playbackState.isPlaying,
-                                onTrackClick = handleTrackClick,
-                                onTrackLongClick = { actionTrack = it },
+                                onPickClick = handleHotPickClick,
+                                onPickLongClick = { card -> actionTrack = card.tracks.firstOrNull() },
                             )
                         }
                     }

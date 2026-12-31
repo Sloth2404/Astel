@@ -1,22 +1,22 @@
 {
-  "versionCode": 61,
-  "versionName": "1.8.52",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.52/Astel-v1.8.52-release.apk",
+  "versionCode": 62,
+  "versionName": "1.8.53",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.53/Astel-v1.8.53-release.apk",
   "size": "64.1 MB",
   "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Apple Music-inspired Search landing",
-      "description": "Search now opens on a clean pure-black landing page with a large Search heading, the existing profile action, a rounded dark search field and a two-column grid of real catalog mood and genre tiles with tinted artwork and bottom-left labels."
+      "title": "Editorial Hot Picks covers",
+      "description": "Hot Picks for You now uses large rounded editorial cards with rich gradient backdrops, subtle ring texture, composed circular artist artwork, a small Astel mark and a clear two-line label and title over a readability scrim."
     },
     {
-      "title": "Dedicated full-screen search",
-      "description": "Tapping the search bar opens a separate full-screen search experience with a back arrow, auto-focused field and keyboard, Recently Searched list with artwork, title and artist, red Clear action and individual remove buttons. The bottom navigation and mini-player stay on the Search landing screen and return when you go back."
+      "title": "Real recommendation mixes",
+      "description": "Up to four cards per refresh are built from your real discovery picks and listening signals, including artists from your rotation, heavy rotation and speed dial. Cards only feature grounded artists, keep every pick on a single card, and stay honest on a cold start."
     },
     {
-      "title": "Persistent real search history",
-      "description": "Successful song, artist and album searches are saved locally in the existing Room search_history table (migrated to store the result kind), ordered most-recent-first without duplicates, persisted across restarts, and never recorded for empty or failed searches."
+      "title": "Peek carousel and mix playback",
+      "description": "Cards scroll horizontally with part of the next cover visible and load fixed-size cached artwork without flicker. Tapping a card queues its real recommendation mix through the existing player; long-press opens the existing track actions."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

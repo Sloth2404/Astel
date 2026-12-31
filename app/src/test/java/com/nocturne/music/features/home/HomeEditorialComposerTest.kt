@@ -21,11 +21,12 @@ class HomeEditorialComposerTest {
         artist: String = "Artist $id",
         type: String = "song",
         browseId: String? = null,
+        thumbnailUrl: String = "https://art.example/$id.jpg",
     ) = HomeTrack(
         videoId = id,
         title = title,
         artist = artist,
-        thumbnailUrl = "https://art.example/$id.jpg",
+        thumbnailUrl = thumbnailUrl,
         durationSeconds = 180,
         isOfficial = true,
         type = type,
@@ -344,6 +345,226 @@ class HomeEditorialComposerTest {
             "https://i.ytimg.com/vi/cw-Jnb6IIEA/hq720.jpg",
             homeHighResArtworkUrl("https://i.ytimg.com/vi/cw-Jnb6IIEA/hqdefault.jpg"),
         )
+    }
+
+    @Test
+    fun `hot picks builds grounded editorial cards from listening data and quick picks`() {
+        val shelves = listOf(
+            shelf(
+                id = "shelf_quick_picks",
+                tracks = listOf(
+                    track("p1", title = "One", artist = "The Weeknd"),
+                    track("p2", title = "Two", artist = "Daft Punk"),
+                    track("p3", title = "Three", artist = "Dua Lipa"),
+                    track("p4", title = "Four", artist = "The Weeknd & Ariana Grande"),
+                    track("p5", title = "Five", artist = "Tame Impala"),
+                    track("p6", title = "Six", artist = "Unknown"),
+                ),
+            ),
+            shelf(
+                id = "shelf_heavy_rotation",
+                tracks = listOf(
+                    track("UCweeknd", title = "The Weeknd", type = "artist", browseId = "UCweeknd"),
+                    track("UCdua", title = "Dua Lipa", type = "artist", browseId = "UCdua"),
+                ),
+            ),
+        )
+        val history = listOf(
+            historyItem("h1", artist = "The Weeknd", timestampMs = 200L, playCount = 5),
+            historyItem("h2", artist = "Dua Lipa", timestampMs = 100L, playCount = 2),
+        )
+        val knownArtwork = shelves.flatMap { it.tracks }.map { it.thumbnailUrl }.toSet()
+
+        val picks = HomeEditorialComposer.compose(shelves, history, emptyList(), emptyList()).hotPicks
+        assertNotNull(picks)
+        picks!!
+        assertEquals(listOf("p1", "p2", "p3", "p4", "p5", "p6"), picks.tracks.map { it.videoId })
+        assertEquals(4, picks.cards.size)
+
+        val first = picks.cards[0]
+        assertEquals(HomeHotPickKind.SIMILAR_ARTISTS, first.kind)
+        assertEquals("Featuring The Weeknd", first.eyebrow)
+        assertEquals("The Weeknd & Similar Artists", first.title)
+        assertEquals("artist:UCweeknd", first.visuals.first().id)
+        assertEquals("The Weeknd", first.visuals.first().label)
+        assertTrue(first.tracks.any { it.videoId == "p1" })
+
+        val second = picks.cards[1]
+        assertEquals(HomeHotPickKind.DISCOVERY, second.kind)
+        assertEquals("Because you play Dua Lipa", second.eyebrow)
+        assertEquals("New music for you", second.title)
+        assertTrue(second.tracks.any { it.videoId == "p3" })
+
+        // Every quick pick is queued on exactly one card, in original quick-pick order.
+        val queuedIds = picks.cards.flatMap { card -> card.tracks.map { it.videoId } }
+        assertEquals(picks.tracks.map { it.videoId }.sorted(), queuedIds.sorted())
+        assertEquals(queuedIds.size, queuedIds.toSet().size)
+        picks.cards.forEach { card ->
+            assertTrue(card.tracks.isNotEmpty())
+            assertEquals(card.tracks.sortedBy { picks.tracks.indexOf(it) }, card.tracks)
+            assertTrue(card.visuals.size in 1..3)
+            assertEquals(card.visuals.size, card.visuals.map { it.artworkUrl }.toSet().size)
+            card.visuals.forEach { visual ->
+                assertTrue(visual.artworkUrl in knownArtwork)
+                assertTrue(visual.artworkUrl.startsWith("https://"))
+            }
+        }
+        assertEquals(picks.cards.size, picks.cards.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun `hot picks cold start never claims personalisation or uses unrelated artist portraits`() {
+        val shelves = listOf(
+            shelf(
+                id = "shelf_quick_picks",
+                tracks = listOf(
+                    track("c1", title = "One", artist = "Karan Aujla & Mxrci"),
+                    track("c2", title = "Two", artist = "Unknown"),
+                    track("c3", title = "Three", artist = "Solo Act"),
+                    track("c4", title = "Four", artist = "Solo Act"),
+                ),
+            ),
+            shelf(
+                id = "shelf_remote_7",
+                title = "Top artists",
+                tracks = listOf(
+                    track("UCalka", title = "Alka Yagnik", type = "artist", browseId = "UCalka"),
+                    track("UCkaran", title = "Karan Aujla", type = "artist", browseId = "UCkaran"),
+                    track("UCchart", title = "Generic Chart Star", type = "artist", browseId = "UCchart"),
+                ),
+            ),
+        )
+
+        val picks = HomeEditorialComposer.compose(shelves, emptyList(), emptyList(), emptyList()).hotPicks!!
+        assertEquals(4, picks.cards.size)
+
+        val first = picks.cards[0]
+        assertEquals(HomeHotPickKind.SIMILAR_ARTISTS, first.kind)
+        assertEquals("Featuring Karan Aujla", first.eyebrow)
+        assertEquals("Karan Aujla & Fresh Finds", first.title)
+        assertEquals("artist:UCkaran", first.visuals.first().id)
+        assertEquals(listOf("c1"), first.tracks.map { it.videoId })
+
+        val allText = picks.cards.flatMap { listOf(it.eyebrow, it.title) }
+        val forbiddenCopy = listOf(
+            "Because you play", "Inspired by your rotation", "In your rotation",
+            "From your rotation", "For fans of", "Similar Artists", "Related Artists",
+        )
+        forbiddenCopy.forEach { phrase ->
+            assertTrue("Unexpected personalisation copy: $phrase", allText.none { it.contains(phrase) })
+        }
+        // Generic chart artists are never presented as featured artists or card artwork.
+        picks.cards.forEach { card ->
+            assertFalse(card.eyebrow.contains("Alka") || card.title.contains("Alka"))
+            assertFalse(card.eyebrow.contains("Chart Star") || card.title.contains("Chart Star"))
+            assertTrue(card.visuals.none { it.id == "artist:UCalka" || it.id == "artist:UCchart" })
+            assertTrue(card.visuals.none { it.artworkUrl == "https://art.example/UCalka.jpg" })
+        }
+        assertEquals(picks.tracks.map { it.videoId }.sorted(), picks.cards.flatMap { it.tracks }.map { it.videoId }.sorted())
+    }
+
+    @Test
+    fun `hot picks without artist portraits composes cards from real track artwork only`() {
+        val shelves = listOf(
+            shelf(
+                id = "shelf_quick_picks",
+                tracks = listOf(
+                    track("a1", title = "Alpha", artist = "Artist A"),
+                    track("a2", title = "Beta", artist = "Artist B"),
+                    track("a3", title = "Gamma", artist = "Artist C"),
+                ),
+            ),
+        )
+
+        val picks = HomeEditorialComposer.compose(shelves, emptyList(), emptyList(), emptyList()).hotPicks!!
+        assertEquals(3, picks.cards.size)
+        picks.cards.forEach { card ->
+            assertEquals(1, card.visuals.size)
+            assertTrue(card.visuals.all { it.id.startsWith("track:") })
+            assertFalse(card.title.contains("Similar"))
+            assertFalse(card.title.contains("Related"))
+            assertFalse(card.eyebrow.startsWith("Because you play"))
+            assertFalse(card.eyebrow.startsWith("For fans of"))
+            assertTrue(card.visuals.first().artworkUrl.startsWith("https://art.example/"))
+        }
+        assertEquals(setOf("a1", "a2", "a3"), picks.cards.flatMap { it.tracks }.map { it.videoId }.toSet())
+    }
+
+    @Test
+    fun `hot picks uses speed dial artist portraits for personal cards and ignores unplayed artists`() {
+        val shelves = listOf(
+            shelf(
+                id = "shelf_quick_picks",
+                tracks = (1..4).map { index ->
+                    track("s$index", title = "Song $index", artist = "Someone $index")
+                },
+            ),
+        )
+        val speedDial = listOf(
+            speedDial(
+                id = "UCarjit",
+                title = "Arijit Singh",
+                type = SpeedDialType.ARTIST,
+                lastPlayedAt = 1_000L,
+                playCount = 4,
+                artworkUrl = "https://art.example/arijit.jpg",
+            ),
+            speedDial(
+                id = "UCzero",
+                title = "Zero Play Artist",
+                type = SpeedDialType.ARTIST,
+                lastPlayedAt = 0L,
+                playCount = 0,
+                artworkUrl = "https://art.example/zero.jpg",
+            ),
+        )
+
+        val picks = HomeEditorialComposer.compose(shelves, emptyList(), speedDial, emptyList()).hotPicks!!
+        assertEquals(4, picks.cards.size)
+        assertEquals("Featuring Arijit Singh", picks.cards[0].eyebrow)
+        assertEquals("Arijit Singh & Similar Artists", picks.cards[0].title)
+        assertEquals("https://art.example/arijit.jpg", picks.cards[0].visuals.first().artworkUrl)
+        assertEquals("Because you play Arijit Singh", picks.cards[1].eyebrow)
+        assertEquals("New music for you", picks.cards[1].title)
+        assertEquals("Fresh tracks picked for you", picks.cards[3].title)
+        assertTrue(picks.cards[3].eyebrow.startsWith("For fans of Arijit Singh"))
+        picks.cards.forEach { card ->
+            assertFalse(card.eyebrow.contains("Zero Play") || card.title.contains("Zero Play"))
+        }
+    }
+
+    @Test
+    fun `hot picks caps cards at four and never duplicates artwork or queued tracks`() {
+        val picksTracks = (1..12).map { index ->
+            track("q$index", title = "Pick $index", artist = "Artist $index")
+        }
+        val rotationArtists = (1..6).map { index ->
+            track("UC$index", title = "Artist $index", type = "artist", browseId = "UC$index")
+        }
+        val shelves = listOf(
+            shelf(id = "shelf_quick_picks", tracks = picksTracks),
+            shelf(id = "shelf_heavy_rotation", tracks = rotationArtists),
+        )
+        val history = (1..6).map { index ->
+            historyItem("h$index", artist = "Artist $index", timestampMs = index.toLong(), playCount = 10 - index)
+        }
+
+        val picks = HomeEditorialComposer.compose(shelves, history, emptyList(), emptyList()).hotPicks!!
+        assertEquals(12, picks.tracks.size)
+        assertEquals(4, picks.cards.size)
+        val queued = picks.cards.flatMap { card -> card.tracks.map { it.videoId } }
+        assertEquals(12, queued.size)
+        assertEquals(picks.tracks.map { it.videoId }.sorted(), queued.sorted())
+        assertEquals(queued.size, queued.toSet().size)
+        val knownArtwork = (picksTracks + rotationArtists).map { it.thumbnailUrl }.toSet()
+        picks.cards.forEach { card ->
+            assertEquals(3, card.tracks.size)
+            assertTrue(card.visuals.size in 1..3)
+            assertEquals(card.visuals.size, card.visuals.map { it.id }.toSet().size)
+            assertTrue(card.visuals.all { it.artworkUrl in knownArtwork })
+        }
+        assertTrue(picks.cards[0].title.endsWith("& Similar Artists"))
+        assertEquals("Featuring Artist 1", picks.cards[0].eyebrow)
     }
 
     @Test
