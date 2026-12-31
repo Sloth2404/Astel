@@ -30,8 +30,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 35
-        versionCode = 67
-        versionName = "1.8.58"
+        versionCode = 68
+        versionName = "1.8.59"
         manifestPlaceholders["appAuthRedirectScheme"] = "nocturne"
 
         // Native FLAC codec (app/src/main/cpp) — Lossless quality tier.

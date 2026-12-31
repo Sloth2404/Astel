@@ -1,14 +1,14 @@
 {
-  "versionCode": 67,
-  "versionName": "1.8.58",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.58/Astel-v1.8.58-release.apk",
-  "size": "71.1 MB",
+  "versionCode": 68,
+  "versionName": "1.8.59",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.59/Astel-v1.8.59-release.apk",
+  "size": "81.9 MB",
   "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Smooth album-page cover fade; seamless animated Now Playing cover",
-      "description": "Fixed the hard horizontal cut behind the album-page header buttons: the page-wash and top scrims now draw above the animated cover and mask its full cropped overflow, so the artwork dissolves smoothly into the header. Restored the animated cover in Now Playing with a new seamless forward-then-reverse square loop; every track from Tool's Lateralus animates in both places, with loop points that have no jump or cut and static fallback for all other albums."
+      "title": "Full 20-second Lateralus motion artwork",
+      "description": "Replaced the truncated 2.83-second Lateralus loops with Apple's complete 20-second (600-frame) motion artwork: 1080x1440 tall on the album page and 1080x1080 square in Now Playing. The full clip is cyclic by design, so the loop has no cut, freeze or reversal; the album-page fade behind the header buttons and the static-to-animated Now Playing cover remain."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

@@ -9,13 +9,13 @@ import java.util.Locale
  * square loop and the album page uses the tall artwork-only loop. Every other
  * release keeps the normal static artwork. Both loops live in `assets/` so they
  * play offline and do not depend on any provider's animated-artwork
- * availability. Each clip is a forward-then-reverse loop so the loop point has
- * no jump.
+ * availability. Each asset is the full 20-second, 600-frame source animation,
+ * which is cyclic by design so its loop point is continuous.
  */
 enum class MotionAlbumArtwork(
-    /** 1:1 seamless loop used by the Now Playing cover. */
+    /** 1:1 full 20 s loop used by the Now Playing cover. */
     val squareAssetUrl: String,
-    /** 3:4 artwork-only seamless loop used by the album page header backdrop. */
+    /** 3:4 artwork-only full 20 s loop used by the album page header backdrop. */
     val tallAssetUrl: String,
 ) {
     LATERALUS(
