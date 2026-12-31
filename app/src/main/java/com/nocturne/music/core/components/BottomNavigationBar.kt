@@ -94,17 +94,17 @@ data class BottomNavItem(
  * pixel-aligned.
  */
 internal object DockGeometry {
-    /** Height shared by the floating mini-player bar and the floating navigation bar. */
+    /** Height of the bottom navigation row (main pill + standalone Search pill). */
     val BarHeight = 60.dp
+    /**
+     * Height of the mini-player capsule. It is shorter than the navigation row so the bar stays
+     * vertically compact while keeping the same full dock width and 44dp playback touch targets.
+     */
+    val MiniPlayerHeight = 54.dp
     /** Visible gap between the mini-player (top) and the navigation row (bottom). */
     val BarGap = 8.dp
     /** Outer margin between the floating dock and the screen edges / system navigation area. */
     val HorizontalMargin = 12.dp
-    /**
-     * Extra horizontal inset applied only to the mini-player, making it noticeably slimmer than
-     * the navigation row while preserving the same capsule shape and comfortable touch targets.
-     */
-    val MiniPlayerHorizontalInset = 18.dp
     /** Distance kept between the bottom navigation row and the system navigation inset. */
     val BottomMargin = 4.dp
     /** Independent corner radius of the navigation bar (the mini-player is a full capsule). */
@@ -114,9 +114,9 @@ internal object DockGeometry {
     /** Width of the standalone Search pill. */
     val SearchPillWidth = 76.dp
 
-    // Mini-player internals
+    // Mini-player internals (all vertically centred inside MiniPlayerHeight).
     val ArtworkSize = 40.dp
-    val ArtworkInset = 10.dp
+    val ArtworkInset = (MiniPlayerHeight - ArtworkSize) / 2
     val TitleGap = 8.dp
     val ControlsEndPadding = 2.dp
     val ControlButtonSize = 44.dp
@@ -124,8 +124,8 @@ internal object DockGeometry {
 
     /** Horizontal start of the title/artist block measured from the bar's left edge. */
     val TitleStartFromLeft = ArtworkInset + ArtworkSize + TitleGap
-    /** Vertical center of the title line measured from the bar's top edge. */
-    val TitleCenterY = 23.dp
+    /** Vertical center of the first title line measured from the bar's top edge. */
+    val TitleCenterY = 20.dp
     /** Control centers measured from the bar's right edge. */
     val PlayCenterFromRight = ControlsEndPadding + ControlButtonSize + ControlButtonSize / 2
     val NextCenterFromRight = ControlsEndPadding + ControlButtonSize / 2
@@ -135,11 +135,14 @@ internal object DockGeometry {
     val MiniPlayerFixedWidth = ArtworkInset + ArtworkSize + TitleGap + TitleEndPadding +
         ControlsEndPadding + ControlButtonSize * 3
 
-    /** Mini-player outer margins include the shared dock margin plus its extra slim inset. */
-    val MiniPlayerSideMargin = HorizontalMargin + MiniPlayerHorizontalInset
+    /**
+     * Mini-player outer margin. The capsule keeps the original full dock width and alignment:
+     * the same left/right margin as the navigation row.
+     */
+    val MiniPlayerSideMargin = HorizontalMargin
 
     /** Height of the complete dock (mini-player + gap + navigation) above the system nav inset. */
-    val TotalDockHeight = BarHeight * 2 + BarGap + BottomMargin
+    val TotalDockHeight = MiniPlayerHeight + BarGap + BarHeight + BottomMargin
 }
 
 /**
@@ -155,7 +158,7 @@ fun dockBottomContentPadding(extra: Dp = 24.dp): Dp {
 }
 
 /** Fully rounded capsule for the mini-player; the morph overlay starts from `height / 2`. */
-private val MiniPlayerShape = RoundedCornerShape(DockGeometry.BarHeight / 2)
+private val MiniPlayerShape = RoundedCornerShape(DockGeometry.MiniPlayerHeight / 2)
 /** Independent rounded-rectangle treatment for the navigation bar. */
 private val NavBarShape = RoundedCornerShape(DockGeometry.NavCornerRadius)
 
@@ -237,9 +240,7 @@ fun BottomNavigationBar(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = DockGeometry.MiniPlayerHorizontalInset),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         MiniPlayerBar(
@@ -331,7 +332,7 @@ private fun MiniPlayerBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(DockGeometry.BarHeight)
+            .height(DockGeometry.MiniPlayerHeight)
             .onGloballyPositioned { coords ->
                 onPlayerContainerBoundsChanged?.invoke(coords.boundsInRoot())
             }
@@ -874,8 +875,10 @@ private fun MiniPlayerContent(
                 isPlaying = playbackState.isPlaying,
                 isBuffering = playbackState.isBuffering,
                 iconSize = 26.dp,
-                tint = EditorialColors.canvas,
-                circleBackgroundColor = primaryContent,
+                // Mini-player play/pause is an icon-only control matching Previous/Next:
+                // no circular container, tinted background, border or shadow behind the glyph.
+                tint = primaryContent,
+                circleBackgroundColor = null,
                 pressable = true,
                 onClick = onPlayPause,
                 modifier = Modifier.size(DockGeometry.ControlButtonSize)

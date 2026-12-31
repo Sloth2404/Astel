@@ -1,30 +1,22 @@
 {
-  "versionCode": 63,
-  "versionName": "1.8.54",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.54/Astel-v1.8.54-release.apk",
+  "versionCode": 64,
+  "versionName": "1.8.55",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.55/Astel-v1.8.55-release.apk",
   "size": "64.1 MB",
   "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Refined bottom dock and standalone Search pill",
-      "description": "The bottom navigation now sits slightly lower above the system navigation bar, keeps only Home, New and Library in the main pill, and gives Search its own separate glass pill. The mini-player is slimmer and more compact while keeping comfortable touch targets."
+      "title": "Edge-to-edge Now Playing with hidden status bar",
+      "description": "The Android status bar (clock, notification icons, network and battery indicators) is now completely hidden while Now Playing is open in artwork, canvas and lyrics modes alike. It is re-hidden after backgrounding or resuming the player and restored to the normal route policy when returning to other screens. The navigation bar and gesture indicator stay visible."
     },
     {
-      "title": "Navigation stays on artist and browsing pages",
-      "description": "The bottom navigation pill and mini-player now remain visible together on artist, album, playlist, category, history and library browsing screens, and list content clears the dock with safe-area-aware padding."
+      "title": "Full-width, shorter mini-player",
+      "description": "The mini-player regains its original dock width and left/right alignment at the same margins as before, while its height is reduced from top and bottom to a slimmer 54dp capsule. Artwork, title, artist and controls are re-centred to fit without clipping and keep 44dp touch targets."
     },
     {
-      "title": "Direct recent-search actions",
-      "description": "Tapping a recently searched song now starts playback immediately without running another search or opening results. Recent artists and albums open their own pages directly, with item type and identity preserved in history."
-    },
-    {
-      "title": "Smooth artist scrolling and snapping Top Songs",
-      "description": "The artist page no longer jumps between sections after a vertical fling, and the Top Songs row now snaps cleanly to whole columns on slow drags and fast flicks."
-    },
-    {
-      "title": "Cleaner Now Playing surface",
-      "description": "While Now Playing is open, Android 12+ now hides third-party overlay windows so floating text from other apps cannot cover playback artwork or controls. No playback information, system bars or controls are affected."
+      "title": "Icon-only mini-player Play/Pause",
+      "description": "The white circular background behind the mini-player Play/Pause control is gone. The button now shows only a white play/pause icon directly on the mini-player, matching Previous and Next, with the same size, touch target, buffering feedback and playback behaviour."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

@@ -915,41 +915,14 @@ internal fun resolveArtworkExpansionOnPlaybackChange(
     return false
 }
 
-internal fun shouldHideStatusBarUnified(
-
-    isCanvasMode: Boolean,
-
-    isCanvasMinimized: Boolean,
-
-    isImmersive: Boolean,
-
-    isArtworkExpanded: Boolean,
-
-    isLyricsOpen: Boolean,
-
-    immersiveModeEnabled: Boolean = true
-
-): Boolean {
-
-    if (isLyricsOpen) return false
-
-    return if (isCanvasMode) {
-
-        // In Spotify Canvas mode, status bar hides when arrow and heart hide (controls hidden / minimized)
-
-        // and shows when arrow and heart show up, independently of immersiveModeEnabled.
-
-        isCanvasMinimized
-
-    } else {
-
-        // In Artwork mode, status bar only hides if immersiveModeEnabled is ON
-
-        (isImmersive || isArtworkExpanded) && immersiveModeEnabled
-
-    }
-
-}
+/**
+ * Now Playing is a full-bleed, edge-to-edge surface. While the full player overlay is visible the
+ * Android status bar (clock, notification icons, network and battery indicators) is always hidden
+ * - in artwork, canvas and lyrics modes alike. The navigation bar / gesture indicator is never
+ * touched here; it stays visible and correctly inset.
+ */
+internal fun shouldHideStatusBarInNowPlaying(isNowPlayingVisible: Boolean): Boolean =
+    isNowPlayingVisible
 
 
 
@@ -1563,71 +1536,61 @@ fun PlayerScreen(
         }
     }
 
-    val shouldHideStatusBar = shouldHideStatusBarUnified(
-
-        isCanvasMode = isCanvasMode,
-
-        isCanvasMinimized = isCanvasMinimized,
-
-        isImmersive = isImmersive,
-
-        isArtworkExpanded = mainContentState.isArtworkExpanded,
-
-        isLyricsOpen = mainContentState.isLyricsOpen,
-
-        immersiveModeEnabled = immersiveModeEnabled
-
-    )
-
-
+    val shouldHideStatusBar = shouldHideStatusBarInNowPlaying(nowPlayingOverlayActive)
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-
-    val currentShouldHideStatusBar by androidx.compose.runtime.rememberUpdatedState(shouldHideStatusBar)
 
     val isMorphSettledState = remember(useUnifiedMorphSlots, isPlayerExpandedSettled) {
         derivedStateOf { !useUnifiedMorphSlots || isPlayerExpandedSettledProvider() }
     }
+    // The full Now Playing overlay owns Android status-bar visibility while it is visible:
+    // hide it as soon as the player starts expanding, keep it hidden through drags, canvas/lyrics
+    // modes and re-apply after backgrounding or a focus change. When the overlay collapses,
+    // MainActivity's route policy restores the normal status bar for the screen underneath.
     NonInlineBlock {
-        val statusBarGate = isMorphSettledState.value
-        androidx.compose.runtime.DisposableEffect(window, view, lifecycleOwner, statusBarGate) {
-            val insetsController = window?.let { androidx.core.view.WindowInsetsControllerCompat(it, view) }
+        androidx.compose.runtime.DisposableEffect(window, view, lifecycleOwner, nowPlayingOverlayActive) {
+            if (!nowPlayingOverlayActive) {
+                onDispose { }
+            } else {
+                val insetsController = window?.let { androidx.core.view.WindowInsetsControllerCompat(it, view) }
 
-            fun applyBarState(force: Boolean = false) {
-                if (!statusBarGate) return
-                com.nocturne.music.core.utils.StatusBarVisibilityCoordinator.apply(
-                    window = window,
-                    controller = insetsController,
-                    hide = currentShouldHideStatusBar,
-                    force = force,
-                )
-            }
-
-            val focusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-                if (hasFocus && statusBarGate) applyBarState(force = true)
-            }
-            view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
-
-            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && statusBarGate) {
-                    applyBarState(force = true)
+                fun applyBarState(force: Boolean = true) {
+                    com.nocturne.music.core.utils.StatusBarVisibilityCoordinator.apply(
+                        window = window,
+                        controller = insetsController,
+                        hide = true,
+                        force = force,
+                    )
                 }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
+                applyBarState(force = true)
 
-            onDispose {
-                view.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
-                lifecycleOwner.lifecycle.removeObserver(observer)
+                val focusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                    if (hasFocus) applyBarState(force = true)
+                }
+                view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
+
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                        applyBarState(force = true)
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+
+                onDispose {
+                    view.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                }
             }
         }
 
-        androidx.compose.runtime.LaunchedEffect(shouldHideStatusBar, statusBarGate, window, view) {
-            if (!statusBarGate) return@LaunchedEffect
+        androidx.compose.runtime.LaunchedEffect(shouldHideStatusBar, nowPlayingOverlayActive, window, view) {
+            if (!nowPlayingOverlayActive) return@LaunchedEffect
             val insetsController = window?.let { androidx.core.view.WindowInsetsControllerCompat(it, view) }
             com.nocturne.music.core.utils.StatusBarVisibilityCoordinator.apply(
                 window = window,
                 controller = insetsController,
                 hide = shouldHideStatusBar,
+                force = true,
             )
         }
     }

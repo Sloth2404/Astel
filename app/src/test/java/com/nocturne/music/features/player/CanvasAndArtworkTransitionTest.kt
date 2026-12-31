@@ -94,55 +94,12 @@ class CanvasAndArtworkTransitionTest {
     }
 
     @Test
-    fun testStatusBarHidingPolicy_synchronization() {
-        // 1. In Canvas mode: status bar hides ONLY when canvas controls are minimized
-        // Elements and status bar NEVER get stuck in opposite states
-        assertFalse(shouldHideStatusBarUnified(
-            isCanvasMode = true,
-            isCanvasMinimized = false,
-            isImmersive = false,
-            isArtworkExpanded = false,
-            isLyricsOpen = false
-        ))
-        assertTrue(shouldHideStatusBarUnified(
-            isCanvasMode = true,
-            isCanvasMinimized = true,
-            isImmersive = false,
-            isArtworkExpanded = false,
-            isLyricsOpen = false
-        ))
-
-        // 2. In Non-Canvas mode: status bar hides when immersive engages or artwork is expanded
-        assertTrue(shouldHideStatusBarUnified(
-            isCanvasMode = false,
-            isCanvasMinimized = false,
-            isImmersive = true,
-            isArtworkExpanded = false,
-            isLyricsOpen = false
-        ))
-        assertTrue(shouldHideStatusBarUnified(
-            isCanvasMode = false,
-            isCanvasMinimized = false,
-            isImmersive = false,
-            isArtworkExpanded = true,
-            isLyricsOpen = false
-        ))
-        assertFalse(shouldHideStatusBarUnified(
-            isCanvasMode = false,
-            isCanvasMinimized = false,
-            isImmersive = false,
-            isArtworkExpanded = false,
-            isLyricsOpen = false
-        ))
-
-        // 3. Lyrics mode overrides all hiding rules - status bar always visible
-        assertFalse(shouldHideStatusBarUnified(
-            isCanvasMode = true,
-            isCanvasMinimized = true,
-            isImmersive = true,
-            isArtworkExpanded = true,
-            isLyricsOpen = true
-        ))
+    fun testStatusBarHidingPolicy_nowPlayingAlwaysHidesStatusBar() {
+        // Now Playing is edge-to-edge: the status bar (clock, notifications, network, battery)
+        // is hidden whenever the full player overlay is visible, regardless of artwork/canvas/
+        // lyrics mode. Outside Now Playing the normal app route policy owns the status bar.
+        assertFalse(shouldHideStatusBarInNowPlaying(isNowPlayingVisible = false))
+        assertTrue(shouldHideStatusBarInNowPlaying(isNowPlayingVisible = true))
     }
 
     @Test

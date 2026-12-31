@@ -11,29 +11,32 @@ class DockGeometryTest {
     @Test
     fun stackedBarsHaveIndependentHeightsAndVisibleGap() {
         assertEquals(60.dp, DockGeometry.BarHeight)
+        assertEquals(54.dp, DockGeometry.MiniPlayerHeight)
         assertEquals(8.dp, DockGeometry.BarGap)
         assertEquals(12.dp, DockGeometry.HorizontalMargin)
         assertEquals(4.dp, DockGeometry.BottomMargin)
+        // Mini-player is vertically slimmer than the navigation row.
+        assertTrue(DockGeometry.MiniPlayerHeight < DockGeometry.BarHeight)
         // Total dock height above the system navigation inset.
         assertEquals(
-            132.dp,
+            126.dp,
             DockGeometry.TotalDockHeight,
         )
         assertEquals(
-            DockGeometry.BarHeight * 2 + DockGeometry.BarGap + DockGeometry.BottomMargin,
+            DockGeometry.MiniPlayerHeight + DockGeometry.BarGap + DockGeometry.BarHeight + DockGeometry.BottomMargin,
             DockGeometry.TotalDockHeight,
         )
         // Mini-player is a full capsule; the navigation bar keeps its own rounded-rect shape.
-        assertEquals(DockGeometry.BarHeight / 2, 30.dp)
+        assertEquals(DockGeometry.MiniPlayerHeight / 2, 27.dp)
         assertEquals(24.dp, DockGeometry.NavCornerRadius)
-        assertNotEquals(DockGeometry.BarHeight / 2, DockGeometry.NavCornerRadius)
+        assertNotEquals(DockGeometry.MiniPlayerHeight / 2, DockGeometry.NavCornerRadius)
     }
 
     @Test
-    fun miniPlayerIsSlimmerThanNavigationRow() {
-        // Horizontal inset adds 18dp per side on top of the shared 12dp dock margin.
-        assertEquals(30.dp, DockGeometry.MiniPlayerSideMargin)
-        assertTrue(DockGeometry.MiniPlayerSideMargin > DockGeometry.HorizontalMargin)
+    fun miniPlayerRestoresOriginalFullWidthAlignment() {
+        // Mini-player shares the exact left/right margin of the navigation row again.
+        assertEquals(DockGeometry.HorizontalMargin, DockGeometry.MiniPlayerSideMargin)
+        assertEquals(12.dp, DockGeometry.MiniPlayerSideMargin)
         assertEquals(76.dp, DockGeometry.SearchPillWidth)
         assertEquals(8.dp, DockGeometry.NavPillGap)
         assertTrue(DockGeometry.NavPillGap > 0.dp)
@@ -43,13 +46,19 @@ class DockGeometryTest {
     fun miniPlayerArtworkIsCenteredInCapsuleAndLeavesGapBeforeText() {
         assertEquals(40.dp, DockGeometry.ArtworkSize)
         assertEquals(
-            (DockGeometry.BarHeight - DockGeometry.ArtworkSize) / 2,
+            (DockGeometry.MiniPlayerHeight - DockGeometry.ArtworkSize) / 2,
             DockGeometry.ArtworkInset,
         )
-        assertEquals(58.dp, DockGeometry.TitleStartFromLeft)
+        assertEquals(7.dp, DockGeometry.ArtworkInset)
+        assertEquals(55.dp, DockGeometry.TitleStartFromLeft)
         assertEquals(
             DockGeometry.ArtworkInset + DockGeometry.ArtworkSize + DockGeometry.TitleGap,
             DockGeometry.TitleStartFromLeft,
+        )
+        // Artwork fits inside the shorter capsule with symmetric top/bottom breathing room.
+        assertEquals(
+            DockGeometry.MiniPlayerHeight,
+            DockGeometry.ArtworkSize + DockGeometry.ArtworkInset * 2,
         )
     }
 
@@ -60,7 +69,7 @@ class DockGeometryTest {
         assertEquals(68.dp, DockGeometry.PlayCenterFromRight)
         assertEquals(112.dp, DockGeometry.PrevCenterFromRight)
 
-        // Centers are evenly spaced by one button width and stay inside the bar.
+        // Centers are evenly spaced by one button width and stay inside the capsule.
         assertEquals(
             DockGeometry.ControlButtonSize,
             DockGeometry.PlayCenterFromRight - DockGeometry.NextCenterFromRight,
@@ -70,18 +79,20 @@ class DockGeometryTest {
             DockGeometry.PrevCenterFromRight - DockGeometry.PlayCenterFromRight,
         )
         assertEquals(44.dp, DockGeometry.ControlButtonSize)
+        // Comfortable 44dp touch targets fit vertically inside the shorter 54dp capsule.
+        assertTrue(DockGeometry.ControlButtonSize <= DockGeometry.MiniPlayerHeight)
         assertTrue(DockGeometry.NextCenterFromRight > DockGeometry.ControlsEndPadding)
-        assertTrue(DockGeometry.PrevCenterFromRight < DockGeometry.BarHeight * 2)
+        assertTrue(DockGeometry.PrevCenterFromRight + DockGeometry.ControlButtonSize / 2 <= 160.dp)
     }
 
     @Test
     fun titleColumnStillHasRoomOnCompactScreens() {
-        // 10 start + 40 art + 8 gap + 4 title-end + 2 controls-end + 3 x 44 buttons = 196dp.
-        assertEquals(196.dp, DockGeometry.MiniPlayerFixedWidth)
-        // 320dp-wide screen minus 2 x 30dp slimmer side margins leaves 64dp for title/artist.
+        // 7 start + 40 art + 8 gap + 4 title-end + 2 controls-end + 3 x 44 buttons = 193dp.
+        assertEquals(193.dp, DockGeometry.MiniPlayerFixedWidth)
+        // 320dp-wide screen minus the original 2 x 12dp dock margins leaves 103dp for text.
         val compactBarWidth = 320.dp - DockGeometry.MiniPlayerSideMargin * 2
         val flexibleTextWidth = compactBarWidth - DockGeometry.MiniPlayerFixedWidth
-        assertEquals(64.dp, flexibleTextWidth)
+        assertEquals(103.dp, flexibleTextWidth)
         assertTrue(flexibleTextWidth >= 64.dp)
     }
 }

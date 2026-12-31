@@ -134,12 +134,13 @@ fun UnifiedPlayerOverlay(
         val navBarBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
 
         // Fallback geometry only (the measured mini-player bounds are authoritative): the
-        // floating mini-player uses the slimmer capsule inset from DockGeometry.
+        // capsule keeps the original full dock width and has a shorter height than the nav row.
         val horizontalMarginPx = with(density) { DockGeometry.MiniPlayerSideMargin.toPx() }
         val bottomMarginPx = with(density) { DockGeometry.BottomMargin.toPx() }
-        val miniBarHeightPx = with(density) { DockGeometry.BarHeight.toPx() }
+        val miniBarHeightPx = with(density) { DockGeometry.MiniPlayerHeight.toPx() }
+        val navRowHeightPx = with(density) { DockGeometry.BarHeight.toPx() }
         val spacingPx = with(density) { DockGeometry.BarGap.toPx() }
-        val collapsedTopPx = (screenHeightPx - navBarBottomPx - bottomMarginPx - miniBarHeightPx).coerceAtLeast(0f)
+        val collapsedTopPx = (screenHeightPx - navBarBottomPx - bottomMarginPx - navRowHeightPx - spacingPx - miniBarHeightPx).coerceAtLeast(0f)
 
         val liveCollapsedMode = MiniPlayerEntryMode.PILL_FULL_WIDTH
         val currentLiveMode by rememberUpdatedState(liveCollapsedMode)
