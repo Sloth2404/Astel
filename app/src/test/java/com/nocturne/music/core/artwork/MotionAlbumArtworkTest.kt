@@ -35,27 +35,6 @@ class MotionAlbumArtworkTest {
     }
 
     @Test
-    fun playerQueryUsesTrackAlbumAndArtist() {
-        val query = AlbumArtworkRepository.Query(
-            trackId = "kBt5L0m2V1U",
-            title = "Mantra",
-            artist = "Tool",
-            album = "Lateralus",
-        )
-        assertEquals(MotionAlbumArtwork.LATERALUS, MotionAlbumArtworkCatalog.forQuery(query))
-        assertNull(
-            MotionAlbumArtworkCatalog.forQuery(
-                query.copy(album = "Fear Inoculum"),
-            ),
-        )
-        assertNull(
-            MotionAlbumArtworkCatalog.forQuery(
-                query.copy(artist = "Brass Against", album = "Lateralus"),
-            ),
-        )
-    }
-
-    @Test
     fun rejectsOtherArtistsTributesAndOtherAlbums() {
         assertNull(MotionAlbumArtworkCatalog.forAlbum("Lateralus", "Brass Against"))
         assertNull(MotionAlbumArtworkCatalog.forAlbum("Lateralus", "Toolbox"))
@@ -65,6 +44,5 @@ class MotionAlbumArtworkTest {
         assertNull(MotionAlbumArtworkCatalog.forAlbum("Undertow", "Tool"))
         assertNull(MotionAlbumArtworkCatalog.forAlbum(null, "Tool"))
         assertNull(MotionAlbumArtworkCatalog.forAlbum("Lateralus", artist = null))
-        assertNull(MotionAlbumArtworkCatalog.forQuery(null))
     }
 }

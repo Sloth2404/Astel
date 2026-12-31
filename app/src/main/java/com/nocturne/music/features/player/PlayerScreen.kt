@@ -8,8 +8,6 @@ import com.nocturne.music.core.artwork.ArtworkFadeDirective
 import com.nocturne.music.core.artwork.ArtworkKey
 import com.nocturne.music.core.artwork.ArtworkRepository
 import com.nocturne.music.core.artwork.ArtworkState
-import com.nocturne.music.core.artwork.MotionAlbumArtwork
-import com.nocturne.music.core.artwork.MotionAlbumArtworkCatalog
 import com.nocturne.music.core.artwork.albumArtworkQueryFor
 import com.nocturne.music.core.artwork.originalArtworkUriString
 import com.nocturne.music.core.artwork.resolveArtworkCrossfade
@@ -17,7 +15,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 
 import com.nocturne.music.theme.NocturneThemeColors
-import com.nocturne.music.features.artist.ArtistCanvasPlayer
 
 import com.nocturne.music.core.ui.backdropSource
 import com.nocturne.music.core.ui.detailBackdropPreview
@@ -3406,7 +3403,6 @@ fun PlayerScreen(
                 } else null,
                 kineticHeroMorphProvider = null,
                 timelineBackdropMorphProvider = null,
-                isPlayerVisibleProvider = { isMorphVisibleState.value },
             )
         }
         val artworkCardToggleCanvas = remember { { latestOnToggleCanvasImmersive() } }
@@ -11465,8 +11461,6 @@ private data class PlayerArtworkMorphConfig(
     val morphStartRectProvider: (() -> Rect)? = null,
     val kineticHeroMorphProvider: (() -> Float)? = null,
     val timelineBackdropMorphProvider: (() -> Float)? = null,
-    /** False while the unified player overlay is collapsed to the mini-player. */
-    val isPlayerVisibleProvider: () -> Boolean = { true },
 )
 
 /**
@@ -12042,7 +12036,6 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerArtworkCard(
                 snapToCurrentArtworkNonce = artworkHandoffSnapNonce,
                 onDisplayedCoverUrlChange = onDisplayedCoverUrlChange,
                 swipeTransitionState = swipeTransitionState,
-                isPlayerVisibleProvider = morphConfig.isPlayerVisibleProvider,
             )
             // YouTube Music-style seek feedback, confined to the tapped half of the album cover.
             ArtworkSeekFeedbackOverlay(
@@ -12201,7 +12194,6 @@ private fun PlayerArtworkCardContent(
     snapToCurrentArtworkNonce: Int,
     onDisplayedCoverUrlChange: (String) -> Unit,
     swipeTransitionState: SwipeTrackTransitionState? = null,
-    isPlayerVisibleProvider: () -> Boolean = { true },
 ) {
     // Read BOTH states directly in this small content scope (no derivedStateOf short-circuit):
     // the outgoing snapshot wins while a committed button slide is settling, then the live config
@@ -12209,17 +12201,6 @@ private fun PlayerArtworkCardContent(
     val frozenCommit = frozenCommitState.value
     val liveConfig = mediaConfigState.value
     val mediaConfig = frozenCommit?.mediaConfig ?: liveConfig
-    // Apple Music-style animated album cover for Tool's Lateralus (bundled local loop). It is
-    // mounted only while the actual artwork card is on screen — not while collapsed to the
-    // mini-player, hidden behind lyrics, or covered by a full-screen Spotify Canvas — so the
-    // extra decoder never runs invisibly. The static cover remains underneath as fallback.
-    val motionArtwork = if (isPlayerVisibleProvider() &&
-        !geometry.isLyricsOpen &&
-        !mediaConfig.isCanvasMode &&
-        geometry.artworkBoxAlpha > 0.02f
-    ) {
-        MotionAlbumArtworkCatalog.forQuery(mediaConfig.albumArtworkQuery)
-    } else null
     PlayerArtworkSteadyCard(
         albumArtworkQuery = mediaConfig.albumArtworkQuery,
         albumRepository = albumRepository,
@@ -12231,7 +12212,6 @@ private fun PlayerArtworkCardContent(
         onDisplayedCoverUrlChange = onDisplayedCoverUrlChange,
         swipeTransitionState = swipeTransitionState,
         trackKey = mediaConfig.trackId ?: mediaConfig.artworkUri ?: mediaConfig.currentTitle,
-        motionArtwork = motionArtwork,
     )
 }
 
@@ -12537,7 +12517,6 @@ private fun PlayerArtworkSteadyCard(
     onDisplayedCoverUrlChange: (String) -> Unit = {},
     swipeTransitionState: SwipeTrackTransitionState? = null,
     trackKey: String? = null,
-    motionArtwork: MotionAlbumArtwork? = null,
 ) {
     val radiusShape = RoundedCornerShape(artworkRadius.coerceAtLeast(0.dp))
     val artworkTrackKey = albumArtworkQuery?.cacheKey() ?: "no-track"
@@ -12816,19 +12795,6 @@ private fun PlayerArtworkSteadyCard(
                             .graphicsLayer { alpha = fade.value },
                     )
                 }
-            }
-        }
-        if (motionArtwork != null) {
-            // Local, silent looping cover. ArtistCanvasPlayer keeps its own TextureView faded in
-            // only after the first decoded frame, and releases its ExoPlayer on disposal or when
-            // the player page is hidden; the static cover above remains the fallback.
-            Box(modifier = Modifier.fillMaxSize().clip(radiusShape)) {
-                ArtistCanvasPlayer(
-                    videoUrl = motionArtwork.squareAssetUrl,
-                    isPlaying = true,
-                    fitContent = contentScale != ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
             }
         }
     }
