@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.55** (`versionCode 64`) · Package: `com.nocturne.music`
+Current release: **v1.8.56** (`versionCode 65`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -73,6 +73,11 @@ Monochrome. All third-party trademarks belong to their respective owners.
 - **Full-bleed artwork stage:** the validated square cover fills the portrait width from the
   very top edge, centre-cropped without stretching, and dissolves into a gradient derived from
   the current artwork palette.
+- **Animated album artwork:** Tool's *Lateralus* swaps its cover for Apple Music-style looping
+  artwork in Now Playing (1080×1080 square loop) and on the album page (1080×1440 tall backdrop).
+  Both loops are bundled offline as silent H.264 video and rendered through the existing motion
+  video player; every other album keeps the static cover. Other tracks from the same album also
+  animate because matching uses the album + artist metadata, not the track title.
 - **Crisp metadata:** title, artist, favourite and a three-dot Options trigger aligned on the
   right over the lower artwork/gradient.
 - **Minimal controls:** thin seek bar with elapsed/remaining time, centred Previous / larger
@@ -136,6 +141,7 @@ app/
       profile/ auth/ equalizer/ history/ widget/ ...
     theme/                          Palette, typography, motion, AMOLED/Original/Paper themes
   src/main/cpp/                     CMake + libFLAC JNI sources
+  src/main/assets/                  Bundled offline assets (motion-artwork loops, recommendation DB)
   src/main/res/                     Drawables, fonts, raw assets, widgets, XML resources
   src/test/                         JVM unit tests
   src/androidTest/                  Instrumented Compose tests

@@ -1,22 +1,14 @@
 {
-  "versionCode": 64,
-  "versionName": "1.8.55",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.55/Astel-v1.8.55-release.apk",
-  "size": "64.1 MB",
+  "versionCode": 65,
+  "versionName": "1.8.56",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.56/Astel-v1.8.56-release.apk",
+  "size": "68.4 MB",
   "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Edge-to-edge Now Playing with hidden status bar",
-      "description": "The Android status bar (clock, notification icons, network and battery indicators) is now completely hidden while Now Playing is open in artwork, canvas and lyrics modes alike. It is re-hidden after backgrounding or resuming the player and restored to the normal route policy when returning to other screens. The navigation bar and gesture indicator stay visible."
-    },
-    {
-      "title": "Full-width, shorter mini-player",
-      "description": "The mini-player regains its original dock width and left/right alignment at the same margins as before, while its height is reduced from top and bottom to a slimmer 54dp capsule. Artwork, title, artist and controls are re-centred to fit without clipping and keep 44dp touch targets."
-    },
-    {
-      "title": "Icon-only mini-player Play/Pause",
-      "description": "The white circular background behind the mini-player Play/Pause control is gone. The button now shows only a white play/pause icon directly on the mini-player, matching Previous and Next, with the same size, touch target, buffering feedback and playback behaviour."
+      "title": "Animated album artwork for Tool's Lateralus",
+      "description": "Tool's Lateralus now shows Apple Music-style looping cover art in Now Playing (1080x1080 square loop) and on the album page (1080x1440 tall loop). Both silent H.264 loops are bundled offline, matched by album title + Tool artist metadata for every track on the album, and pause/release cleanly when the player collapses, lyrics open, or another album is playing. All other albums keep their static artwork."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

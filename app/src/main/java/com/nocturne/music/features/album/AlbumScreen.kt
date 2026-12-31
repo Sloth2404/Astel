@@ -48,6 +48,8 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.nocturne.music.core.artwork.MotionAlbumArtwork
+import com.nocturne.music.core.artwork.MotionAlbumArtworkCatalog
 import com.nocturne.music.core.components.SwipeToQueueContainer
 import com.nocturne.music.core.components.TrackActionRow
 import com.nocturne.music.core.components.TrackActionViewModel
@@ -62,6 +64,7 @@ import com.nocturne.music.core.ui.LocalHazeState
 import com.nocturne.music.core.ui.optimizedHazeEffect
 import com.nocturne.music.core.utils.ArtworkUtils
 import com.nocturne.music.core.utils.landscapeSafeHorizontalPadding
+import com.nocturne.music.features.artist.ArtistCanvasPlayer
 import com.nocturne.music.features.category.FolderUiState
 import com.nocturne.music.features.category.FolderViewModel
 import dev.chrisbanes.haze.HazeInputScale
@@ -181,6 +184,13 @@ fun AlbumScreen(
                             state.subtitle.takeIf { it.isNotBlank() && it != "Unknown" }
                                 ?: allTracks.firstOrNull()?.uploader.orEmpty()
                         }
+                        // Apple Music-style motion cover for Tool's Lateralus (bundled local loop).
+                        val motionArtwork = remember(state.title, creditLine, allTracks.firstOrNull()?.uploader) {
+                            MotionAlbumArtworkCatalog.forAlbum(
+                                state.title,
+                                listOf(state.subtitle, creditLine, allTracks.firstOrNull()?.uploader),
+                            )
+                        }
                         val metaLine = remember(allTracks) {
                             if (allTracks.isNotEmpty()) {
                                 val totalSeconds = allTracks.sumOf { it.durationSeconds }
@@ -210,6 +220,7 @@ fun AlbumScreen(
                                     artHeight = artHeight,
                                     listState = listState,
                                     onColorExtracted = { col -> dominantColor = col },
+                                    motionArtwork = motionArtwork,
                                     modifier = Modifier.matchParentSize()
                                 )
 
@@ -396,6 +407,7 @@ internal fun PageBackground(
     listState: LazyListState,
     onColorExtracted: (Color) -> Unit,
     modifier: Modifier = Modifier,
+    motionArtwork: MotionAlbumArtwork? = null,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Box(modifier.clipToBounds()) {
@@ -430,6 +442,23 @@ internal fun PageBackground(
                 )
             } else {
                 Box(modifier = Modifier.matchParentSize().background(palette.elevated))
+            }
+
+            // Animated album cover (Apple Music-style local loop) fades in over the static
+            // artwork once its first frame is ready; the static cover stays underneath as fallback.
+            if (motionArtwork != null) {
+                val isCovered = com.nocturne.music.features.player.LocalFullPlayerCoveredState.current?.value
+                    ?: com.nocturne.music.features.player.LocalFullPlayerCovered.current
+                // Unmount while the full player covers this page so only one cover-video decoder
+                // exists at a time; the album loop fades back in on return.
+                if (!isCovered) {
+                    ArtistCanvasPlayer(
+                        videoUrl = motionArtwork.tallAssetUrl,
+                        isPlaying = true,
+                        fitContent = false,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
             }
 
             // Top scrim for status bar and back button protection
