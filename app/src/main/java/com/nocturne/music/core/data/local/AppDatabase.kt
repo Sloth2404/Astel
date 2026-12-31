@@ -20,7 +20,7 @@ import androidx.room.RoomDatabase
         com.nocturne.music.features.home.data.local.model.HomeTrackEntity::class,
         SpeedDialEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

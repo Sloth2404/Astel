@@ -11,7 +11,9 @@ data class SearchHistoryEntity(
     val title: String,
     val uploader: String,
     val thumbnailUrl: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    /** Cached result kind: song/video/artist/album (legacy rows default to song). */
+    val type: String = "song"
 ) {
     fun toSearchResult(): SearchResult {
         return SearchResult(
@@ -20,7 +22,8 @@ data class SearchHistoryEntity(
             uploader = uploader,
             thumbnailUrl = com.nocturne.music.core.artwork.ArtworkIdentity
                 .sanitizePersistedArtworkUrl(thumbnailUrl, videoId)
-                .orEmpty()
+                .orEmpty(),
+            type = type.ifBlank { "song" }
         )
     }
 
@@ -31,7 +34,8 @@ data class SearchHistoryEntity(
                 title = result.title,
                 uploader = result.uploader,
                 thumbnailUrl = result.thumbnailUrl,
-                timestampMs = timestampMs
+                timestampMs = timestampMs,
+                type = result.type.ifBlank { "song" }
             )
         }
     }

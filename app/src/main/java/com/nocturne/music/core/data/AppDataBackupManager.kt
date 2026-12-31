@@ -58,6 +58,7 @@ class AppDataBackupManager @Inject constructor(
                         put("uploader", item.uploader)
                         put("thumbnailUrl", item.thumbnailUrl)
                         put("timestampMs", item.timestampMs)
+                        put("type", item.type)
                     }
                     searchArray.put(obj)
                 }
@@ -178,7 +179,8 @@ class AppDataBackupManager @Inject constructor(
                             title = obj.optString("title", ""),
                             uploader = obj.optString("uploader", ""),
                             thumbnailUrl = obj.optString("thumbnailUrl", ""),
-                            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis())
+                            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
+                            type = obj.optString("type", "song")
                         )
                     )
                 }

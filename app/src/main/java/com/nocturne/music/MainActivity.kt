@@ -73,6 +73,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Surface
 import androidx.core.view.WindowCompat
@@ -342,6 +343,9 @@ fun NocturneApp(
 
     var isHistoryDrawerOpen by remember { mutableStateOf(false) }
     var isLoadingTrack by remember { mutableStateOf(false) }
+    // True while the dedicated full-screen Search surface (field + keyboard + recent searches)
+    // is open; the Search landing screen keeps the normal bottom nav and mini-player.
+    var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     val isPlayerMaximizedByVm by appViewModel.isPlayerMaximized.collectAsStateWithLifecycle()
@@ -495,7 +499,11 @@ fun NocturneApp(
     val playbackState = playbackController.playbackState.collectAsStateWithLifecycle()
     val hasTrack by remember { androidx.compose.runtime.derivedStateOf { playbackState.value.currentMediaItem != null } }
     val isAbout = currentRoute == "about" || currentRoute == "sources"
-    val showBottomNav = ((currentRoute in bottomNavRoutes) || (isSecondaryScreen && hasTrack)) && !isAbout
+    val showBottomNav = ((currentRoute in bottomNavRoutes) || (isSecondaryScreen && hasTrack)) && !isAbout &&
+        !(currentRoute == "search" && isSearchExpanded)
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != "search" && isSearchExpanded) isSearchExpanded = false
+    }
     val hazeState = remember { HazeState() }
     val frozenPlayerGlass = remember(currentRoute, hasTrack) { FrozenPlayerGlass() }
     val canPreparePlayerGlass by remember(hasTrack, morphController) {
@@ -595,6 +603,7 @@ fun NocturneApp(
                         onAlbumNavigate = { browseId -> navController.safeNavigate("album/$browseId") },
                         onPlaylistNavigate = { browseId -> navController.safeNavigate("remote_playlist/$browseId") },
                         onProfileClick = navigateToProfile,
+                        onSearchExpandedChange = { expanded -> isSearchExpanded = expanded },
                     )
                 }
                 composable(

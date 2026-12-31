@@ -371,6 +371,9 @@ class SearchViewModel @Inject constructor(
             _albumResults.value = cached.albums
             _playlistResults.value = cached.playlists
             _uiState.value = SearchUiState.Success(null)
+            if (filter == SearchFilter.ALL) {
+                recordSuccessfulSearchHistory(cached.top, cached.results)
+            }
             return
         }
 
@@ -538,7 +541,7 @@ class SearchViewModel @Inject constructor(
                     cacheCurrentResults(cacheKey)
                 }
 
-                _uiState.value = when {
+                val nextState = when {
                     _searchResultsList.value.isNotEmpty() || (filter == SearchFilter.ALL && _topMatch.value != null) ->
                         SearchUiState.Success(null)
                     unavailable -> SearchUiState.Error(
@@ -546,6 +549,10 @@ class SearchViewModel @Inject constructor(
                             ?: "Search is unavailable. Check your connection and try again."
                     )
                     else -> SearchUiState.Empty
+                }
+                _uiState.value = nextState
+                if (nextState is SearchUiState.Success && filter == SearchFilter.ALL) {
+                    recordSuccessfulSearchHistory(_topMatch.value, _searchResultsList.value)
                 }
             } catch (e: Exception) {
                 if (e !is CancellationException) {
@@ -764,16 +771,15 @@ class SearchViewModel @Inject constructor(
         }
         // Optimistic: set the playing ID immediately so the UI reflects the choice instantly
         _currentlyPlayingId.value = cleanResult.videoId
-        
-        viewModelScope.launch {
-            searchHistoryDao.insertOrUpdate(SearchHistoryEntity.fromSearchResult(cleanResult, System.currentTimeMillis()))
-        }
 
         viewModelScope.launch {
             try {
                 val mediaItem = musicService.buildMediaItem(cleanResult)
                 if (mediaItem != null) {
                     playbackController.playTrack(mediaItem)
+                    // Persist only after the selected song was accepted for playback; failed or
+                    // empty results/queries never enter search history.
+                    recordSearchResult(cleanResult)
                     onMiniPlayerShow()
                 } else {
                     _currentlyPlayingId.value = null
@@ -785,10 +791,46 @@ class SearchViewModel @Inject constructor(
             }
         }
     }
-    
+
+    /**
+     * Persists a successful song/artist/album search or opened result. Uses the existing
+     * search_history table (primary key videoId REPLACE semantics dedupe repeated entries and
+     * move the latest search to the top via timestampMs ordering).
+     */
+    fun recordSearchResult(result: SearchResult) {
+        val clean = sanitizeSearchResult(result)
+        if (clean.videoId.isBlank() || clean.title.isBlank()) return
+        val kind = clean.resolveBrowseKind()
+        if (kind == SearchBrowseKind.PLAYLIST) return
+        viewModelScope.launch {
+            searchHistoryDao.insertOrUpdate(
+                SearchHistoryEntity.fromSearchResult(clean, System.currentTimeMillis())
+            )
+        }
+    }
+
+    private fun recordSuccessfulSearchHistory(
+        topMatch: SearchResult?,
+        results: List<SearchResult>,
+    ) {
+        val eligible = listOfNotNull(topMatch) + results
+        val candidate = eligible.firstOrNull { result ->
+            val kind = result.resolveBrowseKind()
+            result.videoId.isNotBlank() && result.title.isNotBlank() &&
+                kind != SearchBrowseKind.PLAYLIST
+        } ?: return
+        recordSearchResult(candidate)
+    }
+
     fun removeSearchTrack(videoId: String) {
         viewModelScope.launch {
             searchHistoryDao.deleteTrack(videoId)
+        }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch {
+            searchHistoryDao.clearHistory()
         }
     }
 }

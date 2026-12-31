@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.51** (`versionCode 60`) · Package: `com.nocturne.music`
+Current release: **v1.8.52** (`versionCode 61`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -63,9 +63,12 @@ Monochrome. All third-party trademarks belong to their respective owners.
 - **Library:** real Playlists, Artists, Albums and Songs collections; Recently Added;
   playlist creation/editing/import; downloaded folders; local music; sort, history and local
   folder import. Tap-to-play and Play All/Shuffle use the shared playback controller.
-- **Search:** rounded search field, voice search, recent-search chips, browse categories,
-  debounced typeahead and grouped results (Top Result, Songs, Artists, Albums, Videos,
-  Playlists) with filter chips and paging.
+- **Search:** Apple Music-inspired two-stage search: a pure-black landing with a large
+  Search heading, rounded field and two-column grid of real catalog mood/genre tiles, plus a
+  dedicated full-screen search with auto-focused field/keyboard, persistent Recently Searched
+  history (artwork, title, artist, red Clear and per-row remove), voice search, debounced
+  typeahead and grouped results (Top Result, Songs, Artists, Albums, Videos, Playlists) with
+  filter chips and paging.
 - **Themes:** **AMOLED** pure black (default), **Original** dark charcoal, and **Paper** light
   editorial surfaces with automatic system-bar icon contrast. Settings → Appearance → Theme.
 
@@ -224,6 +227,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/ASTEL_REBRAND_V1.8.46.md`](docs/ASTEL_REBRAND_V1.8.46.md) — Astel rebrand: shooting-star identity, icons, splash and branding
 - [`docs/HOME_HEADER_V1.8.47.md`](docs/HOME_HEADER_V1.8.47.md) — cleaner Home heading and subtitle-free Hot Picks shelf
 - [`docs/REPO_RENAME_V1.8.48.md`](docs/REPO_RENAME_V1.8.48.md) — GitHub repository renamed to `Sloth2404/Astel` (updater, links and release URLs updated)
+- [`docs/APPLE_SEARCH_REDESIGN_V1.8.52.md`](docs/APPLE_SEARCH_REDESIGN_V1.8.52.md) - Apple Music-inspired Search landing, dedicated search screen and persistent search history
 - [`docs/SEEKBAR_BUFFERING_V1.8.51.md`](docs/SEEKBAR_BUFFERING_V1.8.51.md) - cleaner Now Playing top bar, thumb-less seekbar and seekbar buffering shimmer
 - [`docs/SWIPE_TRANSITION_V1.8.50.md`](docs/SWIPE_TRANSITION_V1.8.50.md) - Apple Music-style swipe track transition (metadata fade first, stationary artwork crossfade)
 - [`docs/UPDATE_BRIDGE_V1.8.49.md`](docs/UPDATE_BRIDGE_V1.8.49.md) — restored in-app installer and legacy v1.8.47 update bridge at `Sloth2404/Nocturne`

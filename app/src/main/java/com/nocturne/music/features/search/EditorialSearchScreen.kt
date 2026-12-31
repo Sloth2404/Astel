@@ -3,14 +3,17 @@ package com.nocturne.music.features.search
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,36 +22,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -59,21 +54,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,27 +77,28 @@ import com.nocturne.music.core.components.editorial.EditorialArtwork
 import com.nocturne.music.core.components.editorial.EditorialColors
 import com.nocturne.music.core.components.editorial.EditorialDimens
 import com.nocturne.music.core.components.editorial.EditorialEmptyState
-import com.nocturne.music.core.components.editorial.EditorialIconButton
 import com.nocturne.music.core.components.editorial.EditorialPlayButton
 import com.nocturne.music.core.components.editorial.EditorialSectionHeader
 import com.nocturne.music.core.components.editorial.EditorialSkeletonBox
 import com.nocturne.music.core.components.editorial.EditorialTrackRow
 import com.nocturne.music.core.components.editorial.EditorialType
 import com.nocturne.music.core.components.editorial.editorialArtworkUrl
-import com.nocturne.music.core.music.MoodGenre
 import com.nocturne.music.core.music.SearchFilter
 import com.nocturne.music.core.music.SearchResult
-import com.nocturne.music.core.utils.ArtworkUtils
-import com.nocturne.music.core.utils.landscapeSafeHorizontalPadding
 import kotlinx.coroutines.launch
 
-private val SearchFieldShape = RoundedCornerShape(13.dp)
-
 /**
- * Search: a fast, artwork-led search across songs, albums, artists, playlists and videos.
- * Search state stays in [SearchViewModel] and playback still goes through the existing
- * PlaybackController; this file is presentation only.
+ * Search: Apple Music-inspired two-stage search.
+ *
+ * Stage 1 (landing): large Search heading, existing profile action, rounded search bar and a
+ * two-column grid of real catalog category tiles.
+ * Stage 2 (dedicated, full-screen): auto-focused search field with back arrow, persisted
+ * Recently Searched list with Clear/remove actions, typeahead and full grouped results.
+ *
+ * Search state stays in [SearchViewModel]; playback still goes through the existing
+ * PlaybackController. This file is presentation only.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun EditorialSearchScreen(
     onTrackPlay: (Boolean) -> Unit,
@@ -112,6 +107,7 @@ fun EditorialSearchScreen(
     onAlbumNavigate: (String) -> Unit = {},
     onPlaylistNavigate: (String) -> Unit = {},
     onProfileClick: () -> Unit = {},
+    onSearchExpandedChange: (Boolean) -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -128,32 +124,78 @@ fun EditorialSearchScreen(
     val isHistoryLoaded by viewModel.isHistoryLoaded.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var isLoadingTrack by remember { mutableStateOf(false) }
     var loadingTrackId by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val landingListState = rememberLazyListState()
+    val searchFieldFocusRequester = remember { FocusRequester() }
 
     val voiceSearchManager = remember { VoiceSearchManager(context) }
     val voiceSearchState by voiceSearchManager.state.collectAsStateWithLifecycle()
     val voiceAmplitude by voiceSearchManager.voiceAmplitude.collectAsStateWithLifecycle()
+    val latestOnSearchExpandedChange by rememberUpdatedState(onSearchExpandedChange)
 
     DisposableEffect(Unit) {
-        onDispose { voiceSearchManager.cleanup() }
+        onDispose {
+            voiceSearchManager.cleanup()
+            latestOnSearchExpandedChange(false)
+        }
     }
 
     LaunchedEffect(Unit) {
         viewModel.refreshRegion()
     }
+    LaunchedEffect(searchExpanded) {
+        latestOnSearchExpandedChange(searchExpanded)
+    }
+
+    fun closeDedicatedSearch() {
+        searchQuery = ""
+        viewModel.clearSearch()
+        voiceSearchManager.reset()
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        searchExpanded = false
+        latestOnSearchExpandedChange(false)
+    }
+    BackHandler(enabled = searchExpanded) {
+        closeDedicatedSearch()
+    }
+
+    fun submitSearch(rawQuery: String) {
+        val term = rawQuery.trim()
+        if (term.isBlank()) return
+        searchQuery = term
+        viewModel.performSearch(term)
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
+
+    // Dedicated screen: focus the field and raise the keyboard automatically once attached.
+    LaunchedEffect(searchExpanded) {
+        if (searchExpanded) {
+            kotlinx.coroutines.delay(120L)
+            if (searchExpanded) {
+                try {
+                    searchFieldFocusRequester.requestFocus()
+                } catch (_: Throwable) {
+                    // Field may already have been disposed if the user backed out immediately.
+                }
+                keyboardController?.show()
+            }
+        }
+    }
 
     LaunchedEffect(voiceSearchState) {
         when (val state = voiceSearchState) {
             is VoiceSearchState.Success -> {
-                val resultText = state.text
-                searchQuery = resultText
-                viewModel.performSearch(resultText)
-                focusManager.clearFocus()
+                val resultText = state.text.trim()
+                if (resultText.isNotBlank()) submitSearch(resultText)
                 kotlinx.coroutines.delay(1200)
                 voiceSearchManager.reset()
             }
@@ -174,9 +216,7 @@ fun EditorialSearchScreen(
                 ?.firstOrNull()
                 ?.trim()
             if (!resultText.isNullOrBlank()) {
-                searchQuery = resultText
-                viewModel.performSearch(resultText)
-                focusManager.clearFocus()
+                submitSearch(resultText)
             }
         }
     }
@@ -198,12 +238,25 @@ fun EditorialSearchScreen(
         }
     }
 
+    fun recordBrowseResult(result: SearchResult) {
+        if (result.resolveBrowseKind() != SearchBrowseKind.PLAYLIST) {
+            viewModel.recordSearchResult(result)
+        }
+    }
+
     fun openResult(result: SearchResult) {
         focusManager.clearFocus()
+        keyboardController?.hide()
         when (result.resolveBrowseKind()) {
-            SearchBrowseKind.ARTIST -> onArtistNavigate(result.videoId)
+            SearchBrowseKind.ARTIST -> {
+                recordBrowseResult(result)
+                onArtistNavigate(result.videoId)
+            }
             SearchBrowseKind.PLAYLIST -> onPlaylistNavigate(result.videoId)
-            SearchBrowseKind.ALBUM -> onAlbumNavigate(result.videoId)
+            SearchBrowseKind.ALBUM -> {
+                recordBrowseResult(result)
+                onAlbumNavigate(result.videoId)
+            }
             SearchBrowseKind.SONG_OR_VIDEO -> {
                 loadingTrackId = result.videoId
                 isLoadingTrack = true
@@ -226,213 +279,101 @@ fun EditorialSearchScreen(
         }
     }
 
+    fun openBrowseResult(result: SearchResult) {
+        openResult(result)
+    }
+
+    val voiceErrorMessage = (voiceSearchState as? VoiceSearchState.Error)?.message
+    val isListening = voiceSearchState is VoiceSearchState.Listening ||
+        voiceSearchState is VoiceSearchState.Processing
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(EditorialColors.canvas)
-            .statusBarsPadding()
-            .landscapeSafeHorizontalPadding(),
+            .background(EditorialColors.canvas),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = EditorialDimens.pageHorizontal)
-                    .padding(top = 6.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Search",
-                    style = EditorialType.pageTitle,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(EditorialColors.fill)
-                        .clickable(onClick = onProfileClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = "Open Settings and profile",
-                        tint = EditorialColors.textPrimary,
-                        modifier = Modifier.size(21.dp),
+        AnimatedContent(
+            targetState = searchExpanded,
+            transitionSpec = {
+                if (targetState) {
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 10 })
+                        .togetherWith(fadeOut(tween(140)))
+                } else {
+                    fadeIn(tween(220)).togetherWith(
+                        fadeOut(tween(140)) + slideOutHorizontally(tween(220)) { it / 10 }
                     )
                 }
-            }
-
-            // Search field
-            SearchInputField(
-                query = searchQuery,
-                onQueryChange = { value ->
-                    searchQuery = value
-                    viewModel.onQueryChanged(value)
-                },
-                onSearch = { value ->
-                    if (value.isNotBlank()) {
-                        viewModel.performSearch(value)
+            },
+            label = "search_landing_to_active",
+        ) { expanded ->
+            if (!expanded) {
+                SearchLandingScreen(
+                    exploreState = exploreState,
+                    listState = landingListState,
+                    onOpenSearch = {
+                        voiceSearchManager.reset()
+                        searchExpanded = true
+                        latestOnSearchExpandedChange(true)
+                    },
+                    onProfileClick = onProfileClick,
+                    onCategoryClick = { category ->
+                        onCategoryNavigate(category.title, category.browseId, category.params)
+                    },
+                    onRetryExplore = { viewModel.loadExplore(force = true) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                DedicatedSearchContent(
+                    query = searchQuery,
+                    onQueryChange = { value ->
+                        searchQuery = value
+                        viewModel.onQueryChanged(value)
+                    },
+                    onSearch = ::submitSearch,
+                    onClearQuery = {
+                        searchQuery = ""
+                        viewModel.clearSearch()
+                        voiceSearchManager.reset()
                         focusManager.clearFocus()
-                    }
-                },
-                onClear = {
-                    searchQuery = ""
-                    viewModel.clearSearch()
-                    voiceSearchManager.reset()
-                    focusManager.clearFocus()
-                },
-                onVoiceClick = { toggleVoiceSearch() },
-                isListening = voiceSearchState is VoiceSearchState.Listening ||
-                    voiceSearchState is VoiceSearchState.Processing,
-                modifier = Modifier.padding(horizontal = EditorialDimens.pageHorizontal),
-            )
-
-            if (voiceSearchState is VoiceSearchState.Error) {
-                val message = (voiceSearchState as? VoiceSearchState.Error)?.message ?: "Didn't catch that. Try again."
-                Row(
-                    modifier = Modifier
-                        .padding(horizontal = EditorialDimens.pageHorizontal)
-                        .padding(top = 8.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(EditorialColors.surfaceElevated)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = message,
-                        style = EditorialType.caption.copy(color = EditorialColors.textPrimary),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "Dismiss",
-                        style = EditorialType.caption.copy(color = EditorialColors.accent, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { voiceSearchManager.reset() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            if (uiState !is SearchUiState.Idle && uiState !is SearchUiState.Loading) {
-                SearchFilterRow(
-                    filter = selectedFilter,
+                        keyboardController?.hide()
+                    },
+                    onVoiceClick = ::toggleVoiceSearch,
+                    isListening = isListening,
+                    voiceErrorMessage = voiceErrorMessage,
+                    onDismissVoiceError = { voiceSearchManager.reset() },
+                    onBack = ::closeDedicatedSearch,
+                    focusRequester = searchFieldFocusRequester,
+                    uiState = uiState,
+                    selectedFilter = selectedFilter,
                     onFilterChange = { viewModel.onFilterChange(it) },
+                    searchSuggestions = searchSuggestions,
+                    typeaheadResults = typeaheadResults,
+                    searchResultsList = searchResultsList,
+                    topMatch = topMatch,
+                    loadingMore = loadingMore,
+                    recentSearches = recentSearches,
+                    isHistoryLoaded = isHistoryLoaded,
+                    currentlyPlayingId = currentlyPlayingId,
+                    loadingTrackId = loadingTrackId,
+                    isBuffering = playbackState.isBuffering,
+                    isPlaying = playbackState.isPlaying,
+                    onLoadMore = { viewModel.loadMoreSearchResults() },
+                    onOpenResult = ::openResult,
+                    onBrowseResult = ::openBrowseResult,
+                    onFillQuery = { term ->
+                        searchQuery = term
+                        viewModel.onQueryChanged(term)
+                    },
+                    onSearchTerm = ::submitSearch,
+                    onRecentClick = { result ->
+                        searchQuery = result.title
+                        viewModel.performSearch(result.title)
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    },
+                    onRemoveRecent = { result -> viewModel.removeSearchTrack(result.videoId) },
+                    onClearHistory = { viewModel.clearSearchHistory() },
                 )
-            }
-
-            AnimatedContent(
-                targetState = uiState,
-                contentKey = { it::class },
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "editorial_search_content",
-                modifier = Modifier.fillMaxSize(),
-            ) { state ->
-                when (state) {
-                    is SearchUiState.Idle -> {
-                        if (searchQuery.isNotBlank()) {
-                            TypeaheadList(
-                                query = searchQuery,
-                                suggestions = searchSuggestions,
-                                typeaheadResults = typeaheadResults,
-                                currentlyPlayingId = currentlyPlayingId,
-                                loadingTrackId = loadingTrackId,
-                                isPlaying = playbackState.isPlaying,
-                                onFillQuery = { term ->
-                                    searchQuery = term
-                                    viewModel.onQueryChanged(term)
-                                },
-                                onSearchTerm = { term ->
-                                    searchQuery = term
-                                    viewModel.performSearch(term)
-                                    focusManager.clearFocus()
-                                },
-                                onOpenResult = ::openResult,
-                                onBrowseResult = { result ->
-                                    focusManager.clearFocus()
-                                    when (result.resolveBrowseKind()) {
-                                        SearchBrowseKind.ARTIST -> onArtistNavigate(result.videoId)
-                                        SearchBrowseKind.ALBUM -> onAlbumNavigate(result.videoId)
-                                        SearchBrowseKind.PLAYLIST -> onPlaylistNavigate(result.videoId)
-                                        SearchBrowseKind.SONG_OR_VIDEO -> openResult(result)
-                                    }
-                                },
-                            )
-                        } else {
-                            SearchIdleContent(
-                                recentSearches = recentSearches,
-                                isHistoryLoaded = isHistoryLoaded,
-                                exploreState = exploreState,
-                                onRecentClick = { result ->
-                                    searchQuery = result.title
-                                    viewModel.performSearch(result.title)
-                                    focusManager.clearFocus()
-                                },
-                                onRemoveRecent = { result -> viewModel.removeSearchTrack(result.videoId) },
-                                onCategoryClick = { category ->
-                                    onCategoryNavigate(category.title, category.browseId, category.params)
-                                },
-                                onRetryExplore = { viewModel.loadExplore(force = true) },
-                            )
-                        }
-                    }
-
-                    is SearchUiState.Loading -> SearchLoadingSkeleton()
-
-                    is SearchUiState.Success -> SearchResultsContent(
-                        query = searchQuery,
-                        results = searchResultsList,
-                        filter = selectedFilter,
-                        topMatch = topMatch,
-                        spellCorrection = state.spellCorrection,
-                        loadingMore = loadingMore,
-                        currentlyPlayingId = currentlyPlayingId,
-                        loadingTrackId = loadingTrackId,
-                        isBuffering = playbackState.isBuffering,
-                        isPlaying = playbackState.isPlaying,
-                        onLoadMore = { viewModel.loadMoreSearchResults() },
-                        onFilterChange = { viewModel.onFilterChange(it) },
-                        onOpenResult = ::openResult,
-                        onBrowseResult = { result ->
-                            when (result.resolveBrowseKind()) {
-                                SearchBrowseKind.ARTIST -> onArtistNavigate(result.videoId)
-                                SearchBrowseKind.ALBUM -> onAlbumNavigate(result.videoId)
-                                SearchBrowseKind.PLAYLIST -> onPlaylistNavigate(result.videoId)
-                                SearchBrowseKind.SONG_OR_VIDEO -> openResult(result)
-                            }
-                        },
-                    )
-
-                    is SearchUiState.Empty -> EditorialEmptyState(
-                        icon = Icons.Rounded.Search,
-                        title = "No results for “${searchQuery.trim()}”",
-                        message = "Check the spelling or try a song, artist, album or playlist name.",
-                        modifier = Modifier.padding(top = 28.dp),
-                        actionLabel = "Clear search",
-                        onAction = {
-                            searchQuery = ""
-                            viewModel.clearSearch()
-                        },
-                    )
-
-                    is SearchUiState.Error -> EditorialEmptyState(
-                        icon = Icons.Rounded.Refresh,
-                        title = "Couldn't complete that search",
-                        message = state.message.ifBlank { "Check your connection and try again." },
-                        modifier = Modifier.padding(top = 28.dp),
-                        actionLabel = "Try again",
-                        onAction = {
-                            if (searchQuery.isNotBlank()) viewModel.performSearch(searchQuery)
-                        },
-                    )
-                }
             }
         }
 
@@ -440,102 +381,183 @@ fun EditorialSearchScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 188.dp, start = 16.dp, end = 16.dp),
+                .padding(
+                    bottom = if (searchExpanded) 24.dp else 188.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                ),
         )
     }
 }
 
 @Composable
-private fun SearchInputField(
+private fun DedicatedSearchContent(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
-    onClear: () -> Unit,
+    onClearQuery: () -> Unit,
     onVoiceClick: () -> Unit,
     isListening: Boolean,
-    modifier: Modifier = Modifier,
+    voiceErrorMessage: String?,
+    onDismissVoiceError: () -> Unit,
+    onBack: () -> Unit,
+    focusRequester: FocusRequester,
+    uiState: SearchUiState,
+    selectedFilter: SearchFilter,
+    onFilterChange: (SearchFilter) -> Unit,
+    searchSuggestions: List<String>,
+    typeaheadResults: List<SearchResult>,
+    searchResultsList: List<SearchResult>,
+    topMatch: SearchResult?,
+    loadingMore: Boolean,
+    recentSearches: List<SearchResult>,
+    isHistoryLoaded: Boolean,
+    currentlyPlayingId: String?,
+    loadingTrackId: String?,
+    isBuffering: Boolean,
+    isPlaying: Boolean,
+    onLoadMore: () -> Unit,
+    onOpenResult: (SearchResult) -> Unit,
+    onBrowseResult: (SearchResult) -> Unit,
+    onFillQuery: (String) -> Unit,
+    onSearchTerm: (String) -> Unit,
+    onRecentClick: (SearchResult) -> Unit,
+    onRemoveRecent: (SearchResult) -> Unit,
+    onClearHistory: () -> Unit,
 ) {
-    val focusRequester = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .clip(SearchFieldShape)
-            .background(if (focused) EditorialColors.fieldFocused else EditorialColors.field)
-            .border(
-                width = 1.dp,
-                color = if (focused) EditorialColors.accent.copy(alpha = 0.65f) else EditorialColors.hairline,
-                shape = SearchFieldShape,
-            )
-            .clickable { focusRequester.requestFocus() }
-            .padding(start = 12.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(EditorialColors.canvas)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Search,
-            contentDescription = null,
-            tint = EditorialColors.textSecondary,
-            modifier = Modifier.size(19.dp),
+        DedicatedSearchTopBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            onSearch = onSearch,
+            onClearQuery = onClearQuery,
+            onVoiceClick = onVoiceClick,
+            isListening = isListening,
+            onBack = onBack,
+            focusRequester = focusRequester,
         )
-        Spacer(Modifier.width(8.dp))
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) {
-                Text(
-                    text = if (isListening) "Listening…" else "Artists, Songs, Lyrics, and More",
-                    style = EditorialType.trackTitle.copy(
-                        fontWeight = FontWeight.Normal,
-                        color = EditorialColors.textTertiary,
-                        fontSize = 15.sp,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = EditorialType.trackTitle.copy(fontWeight = FontWeight.Normal, fontSize = 16.sp),
-                cursorBrush = SolidColor(EditorialColors.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+
+        if (voiceErrorMessage != null) {
+            Row(
                 modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 4.dp, bottom = 4.dp)
                     .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { focused = it.isFocused },
-            )
-        }
-        if (query.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onClear),
-                contentAlignment = Alignment.Center,
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(EditorialColors.surfaceElevated)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Clear search",
-                    tint = EditorialColors.textSecondary,
-                    modifier = Modifier.size(18.dp),
+                Text(
+                    text = voiceErrorMessage,
+                    style = EditorialType.caption.copy(color = EditorialColors.textPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "Dismiss",
+                    style = EditorialType.caption.copy(
+                        color = EditorialColors.accent,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onDismissVoiceError)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(if (isListening) EditorialColors.accent else Color.Transparent)
-                .clickable(onClick = onVoiceClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Mic,
-                contentDescription = if (isListening) "Stop voice search" else "Search by voice",
-                tint = if (isListening) Color.White else EditorialColors.textSecondary,
-                modifier = Modifier.size(19.dp),
+
+        if (uiState !is SearchUiState.Idle && uiState !is SearchUiState.Loading) {
+            Spacer(Modifier.height(2.dp))
+            SearchFilterRow(
+                filter = selectedFilter,
+                onFilterChange = onFilterChange,
             )
+            Spacer(Modifier.height(4.dp))
+        } else {
+            Spacer(Modifier.height(2.dp))
+        }
+
+        AnimatedContent(
+            targetState = uiState,
+            contentKey = { it::class },
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "dedicated_search_content",
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) { state ->
+            when (state) {
+                is SearchUiState.Idle -> {
+                    if (query.isBlank()) {
+                        RecentlySearchedContent(
+                            recentSearches = recentSearches,
+                            isHistoryLoaded = isHistoryLoaded,
+                            onRecentClick = onRecentClick,
+                            onRemoveRecent = onRemoveRecent,
+                            onClearHistory = onClearHistory,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        TypeaheadList(
+                            query = query,
+                            suggestions = searchSuggestions,
+                            typeaheadResults = typeaheadResults,
+                            currentlyPlayingId = currentlyPlayingId,
+                            loadingTrackId = loadingTrackId,
+                            isPlaying = isPlaying,
+                            onFillQuery = onFillQuery,
+                            onSearchTerm = onSearchTerm,
+                            onOpenResult = onOpenResult,
+                            onBrowseResult = onBrowseResult,
+                        )
+                    }
+                }
+
+                is SearchUiState.Loading -> SearchLoadingSkeleton()
+
+                is SearchUiState.Success -> SearchResultsContent(
+                    query = query,
+                    results = searchResultsList,
+                    filter = selectedFilter,
+                    topMatch = topMatch,
+                    spellCorrection = state.spellCorrection,
+                    loadingMore = loadingMore,
+                    currentlyPlayingId = currentlyPlayingId,
+                    loadingTrackId = loadingTrackId,
+                    isBuffering = isBuffering,
+                    isPlaying = isPlaying,
+                    onLoadMore = onLoadMore,
+                    onFilterChange = onFilterChange,
+                    onOpenResult = onOpenResult,
+                    onBrowseResult = onBrowseResult,
+                )
+
+                is SearchUiState.Empty -> EditorialEmptyState(
+                    icon = Icons.Rounded.Search,
+                    title = "No results for “${query.trim()}”",
+                    message = "Check the spelling or try a song, artist, album or lyrics title.",
+                    modifier = Modifier.padding(top = 24.dp),
+                    actionLabel = "Clear search",
+                    onAction = onClearQuery,
+                )
+
+                is SearchUiState.Error -> EditorialEmptyState(
+                    icon = Icons.Rounded.Refresh,
+                    title = "Couldn't complete that search",
+                    message = state.message.ifBlank { "Check your connection and try again." },
+                    modifier = Modifier.padding(top = 24.dp),
+                    actionLabel = "Try again",
+                    onAction = {
+                        if (query.isNotBlank()) onSearch(query)
+                    },
+                )
+            }
         }
     }
 }
@@ -577,146 +599,6 @@ private fun SearchFilterRow(
 }
 
 @Composable
-private fun SearchIdleContent(
-    recentSearches: List<SearchResult>,
-    isHistoryLoaded: Boolean,
-    exploreState: ExploreUiState,
-    onRecentClick: (SearchResult) -> Unit,
-    onRemoveRecent: (SearchResult) -> Unit,
-    onCategoryClick: (MoodGenre) -> Unit,
-    onRetryExplore: () -> Unit,
-) {
-    val listState = rememberLazyListState()
-    val browseCategories = remember(exploreState) {
-        (exploreState as? ExploreUiState.Success)?.sections.orEmpty()
-            .flatMap { it.items }
-            .distinctBy { it.browseId to it.params }
-    }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 212.dp),
-    ) {
-        if (isHistoryLoaded && recentSearches.isNotEmpty()) {
-            item(key = "recent_searches_header") {
-                Spacer(Modifier.height(8.dp))
-                EditorialSectionHeader(title = "Recent Searches")
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = EditorialDimens.pageHorizontal),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    recentSearches.take(8).forEach { result ->
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(EditorialColors.fill)
-                                .clickable { onRecentClick(result) }
-                                .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = result.title,
-                                style = EditorialType.caption.copy(color = EditorialColors.textPrimary, fontSize = 13.sp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 150.dp),
-                            )
-                            Spacer(Modifier.width(2.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .clickable { onRemoveRecent(result) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Remove ${result.title} from recent searches",
-                                    tint = EditorialColors.textSecondary,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item(key = "browse_categories_header") {
-            Spacer(Modifier.height(18.dp))
-            EditorialSectionHeader(
-                title = "Browse Categories",
-                subtitle = "Moods, genres and moments to explore",
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-
-        when (exploreState) {
-            is ExploreUiState.Loading -> {
-                item(key = "browse_categories_loading") {
-                    Column(
-                        modifier = Modifier.padding(horizontal = EditorialDimens.pageHorizontal),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        repeat(4) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                repeat(2) {
-                                    EditorialSkeletonBox(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1.62f),
-                                        shape = RoundedCornerShape(14.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            is ExploreUiState.Error -> {
-                item(key = "browse_categories_error") {
-                    EditorialEmptyState(
-                        icon = Icons.Rounded.Refresh,
-                        title = "Categories unavailable",
-                        message = exploreState.message.ifBlank { "Check your connection and try again." },
-                        actionLabel = "Try again",
-                        onAction = onRetryExplore,
-                    )
-                }
-            }
-            is ExploreUiState.Success -> {
-                items(
-                    items = browseCategories.chunked(2),
-                    key = { row -> "browse_row_" + row.joinToString("|") { "${it.browseId}:${it.params.orEmpty()}" } },
-                ) { row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = EditorialDimens.pageHorizontal)
-                            .padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        row.forEach { category ->
-                            EditorialCategoryCard(
-                                item = category,
-                                onClick = { onCategoryClick(category) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TypeaheadList(
     query: String,
     suggestions: List<String>,
@@ -731,7 +613,7 @@ private fun TypeaheadList(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 212.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         itemsIndexed(
             items = suggestions.take(5),
@@ -744,7 +626,7 @@ private fun TypeaheadList(
                     .padding(horizontal = EditorialDimens.pageHorizontal, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
+                androidx.compose.material3.Icon(
                     imageVector = if (index == 0) Icons.Rounded.Search else Icons.Rounded.NorthWest,
                     contentDescription = null,
                     tint = EditorialColors.textSecondary,
@@ -858,7 +740,7 @@ private fun SearchResultsContent(
             icon = Icons.Rounded.Search,
             title = "No results for “${query.trim()}”",
             message = "Try a different spelling or a broader search term.",
-            modifier = Modifier.padding(top = 28.dp),
+            modifier = Modifier.padding(top = 24.dp),
         )
         return
     }
@@ -888,7 +770,7 @@ private fun SearchResultsContent(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 212.dp),
+        contentPadding = PaddingValues(bottom = 32.dp),
     ) {
         if (!spellCorrection.isNullOrBlank()) {
             item(key = "spell_correction") {

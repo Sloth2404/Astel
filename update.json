@@ -1,22 +1,22 @@
 {
-  "versionCode": 60,
-  "versionName": "1.8.51",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.51/Astel-v1.8.51-release.apk",
-  "size": "64.0 MB",
+  "versionCode": 61,
+  "versionName": "1.8.52",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.52/Astel-v1.8.52-release.apk",
+  "size": "64.1 MB",
   "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Cleaner Now Playing top bar",
-      "description": "The downward chevron and its circular glass button have been removed from the top-left of Now Playing. Album artwork, title/artist positioning and the top spacing are unchanged; the existing lyrics Close control remains while lyrics are open."
+      "title": "Apple Music-inspired Search landing",
+      "description": "Search now opens on a clean pure-black landing page with a large Search heading, the existing profile action, a rounded dark search field and a two-column grid of real catalog mood and genre tiles with tinted artwork and bottom-left labels."
     },
     {
-      "title": "Seekbar without a thumb",
-      "description": "The circular seekbar thumb is gone in both resting and dragging states. Playback progress, track thickness, colours and touch/drag seeking along the seekbar still work exactly as before."
+      "title": "Dedicated full-screen search",
+      "description": "Tapping the search bar opens a separate full-screen search experience with a back arrow, auto-focused field and keyboard, Recently Searched list with artwork, title and artist, red Clear action and individual remove buttons. The bottom navigation and mini-player stay on the Search landing screen and return when you go back."
     },
     {
-      "title": "Buffering shimmer on the seekbar",
-      "description": "The loading animation over the Play/Pause button is gone: the button now keeps its normal Play/Pause icon and position while buffering. Buffering is shown as a subtle translucent highlight sweeping along the unplayed seekbar track, clearly distinct from the solid playback progress, and it stops immediately when buffering ends."
+      "title": "Persistent real search history",
+      "description": "Successful song, artist and album searches are saved locally in the existing Room search_history table (migrated to store the result kind), ordered most-recent-first without duplicates, persisted across restarts, and never recorded for empty or failed searches."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."
