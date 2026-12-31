@@ -249,6 +249,7 @@ fun AlbumScreen(
                                             thumbnailUrl = effectiveThumbnail,
                                             type = "album"
                                         ),
+                                        motionArtwork = motionArtwork,
                                         onPlay = {
                                             allTracks.firstOrNull()?.let { first ->
                                                 loadingTrackId = first.videoId
@@ -510,9 +511,52 @@ internal fun ReleaseHeader(
     onSearch: () -> Unit,
     onArtistClick: ((String) -> Unit)? = null,
     releaseResult: SearchResult? = null,
+    motionArtwork: MotionAlbumArtwork? = null,
 ) {
     Box(Modifier.fillMaxWidth()) {
         Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP))
+
+        // The animated cover is rendered by an AndroidView/TextureView, which draws above the
+        // Compose scrims inside PageBackground. Repeat the page-wash and top scrims here — above
+        // the video but below the title/credit/button column — so the cover dissolves smoothly
+        // into the page wash without a hard cut behind the header buttons.
+        if (motionArtwork != null) {
+            // The tall clip's TextureView centre-crop scales its 3:4 content slightly past the
+            // 0.92-ratio artwork box bounds (approximately 51dp below `artHeight`). Extend the
+            // opaque page-wash mask past that overflow so the raw video edge can never peek out
+            // below the header buttons.
+            val motionFadeHeight = artHeight + 64.dp
+            val artFraction = artHeight / motionFadeHeight
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(motionFadeHeight)
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.45f * artFraction to Color.Transparent,
+                                0.65f * artFraction to palette.wash.copy(alpha = 0.30f),
+                                0.82f * artFraction to palette.wash.copy(alpha = 0.72f),
+                                0.94f * artFraction to palette.wash.copy(alpha = 0.95f),
+                                artFraction to palette.wash,
+                                1.00f to palette.wash,
+                            )
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.50f),
+                            0.5f to Color.Black.copy(alpha = 0.20f),
+                            1.0f to Color.Transparent,
+                        )
+                    )
+            )
+        }
 
         Column(
             modifier = Modifier

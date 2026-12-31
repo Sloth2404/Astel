@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.57** (`versionCode 66`) · Package: `com.nocturne.music`
+Current release: **v1.8.58** (`versionCode 67`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -73,12 +73,14 @@ Monochrome. All third-party trademarks belong to their respective owners.
 - **Full-bleed artwork stage:** the validated square cover fills the portrait width from the
   very top edge, centre-cropped without stretching, and dissolves into a gradient derived from
   the current artwork palette.
-- **Animated album artwork:** Tool's *Lateralus* album page swaps its header backdrop for an
-  Apple Music-style seamless looping cover (1080×1440, bundled offline as silent H.264 video and
-  rendered through the existing motion video player). The loop is a forward-then-reverse pass of
-  the source clip, so the loop point has no jump or cut. Matching uses album + artist metadata,
-  so every track from the album opens the animated page. Now Playing and every other album keep
-  the normal static cover.
+- **Animated album artwork:** Tool's *Lateralus* swaps its cover for Apple Music-style looping
+  artwork on the album page (1080×1440 tall backdrop) and in Now Playing (1080×1080 square
+  cover). Both loops are seamless forward-then-reverse loops bundled offline as silent H.264
+  video and rendered through the existing motion video player, so there is no jump at the loop
+  point. Matching uses album + artist metadata, so every track from the album gets the animated
+  cover; every other album keeps the static cover. The album page overlays the page-wash and top
+  scrims above the video so the animated backdrop dissolves cleanly behind the title, credit and
+  Play/Shuffle buttons with no hard cut.
 - **Crisp metadata:** title, artist, favourite and a three-dot Options trigger aligned on the
   right over the lower artwork/gradient.
 - **Minimal controls:** thin seek bar with elapsed/remaining time, centred Previous / larger
