@@ -366,10 +366,10 @@ fun EditorialSearchScreen(
                     },
                     onSearchTerm = ::submitSearch,
                     onRecentClick = { result ->
-                        searchQuery = result.title
-                        viewModel.performSearch(result.title)
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
+                        // A recent item behaves exactly like the matching search result: songs start
+                        // playing immediately, artists/albums/playlists open their own page. It never
+                        // re-runs a text search or replaces the Recently Searched list.
+                        openResult(result)
                     },
                     onRemoveRecent = { result -> viewModel.removeSearchTrack(result.videoId) },
                     onClearHistory = { viewModel.clearSearchHistory() },

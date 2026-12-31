@@ -1546,7 +1546,22 @@ fun PlayerScreen(
 
     val window = (view.context as? android.app.Activity)?.window
 
-
+    // Android 12+: while the full Now Playing surface is open, hide non-system overlay windows
+    // (chat bubbles, assistant overlays, floating notes, screen overlays from other apps) so no
+    // foreign text can cover the player's artwork, metadata or transport controls. The flag is
+    // only raised while the Now Playing overlay is actually visible and is cleared when collapsed
+    // or disposed; system bars, media controls and Astel's own UI are never affected.
+    val nowPlayingOverlayActive = morphController?.isVisible ?: true
+    androidx.compose.runtime.DisposableEffect(window, nowPlayingOverlayActive) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            runCatching { window?.setHideOverlayWindows(nowPlayingOverlayActive) }
+        }
+        onDispose {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                runCatching { window?.setHideOverlayWindows(false) }
+            }
+        }
+    }
 
     val shouldHideStatusBar = shouldHideStatusBarUnified(
 

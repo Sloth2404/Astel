@@ -134,8 +134,8 @@ fun UnifiedPlayerOverlay(
         val navBarBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
 
         // Fallback geometry only (the measured mini-player bounds are authoritative): the
-        // floating dock uses a full-width capsule from DockGeometry.
-        val horizontalMarginPx = with(density) { DockGeometry.HorizontalMargin.toPx() }
+        // floating mini-player uses the slimmer capsule inset from DockGeometry.
+        val horizontalMarginPx = with(density) { DockGeometry.MiniPlayerSideMargin.toPx() }
         val bottomMarginPx = with(density) { DockGeometry.BottomMargin.toPx() }
         val miniBarHeightPx = with(density) { DockGeometry.BarHeight.toPx() }
         val spacingPx = with(density) { DockGeometry.BarGap.toPx() }

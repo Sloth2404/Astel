@@ -52,6 +52,7 @@ import com.nocturne.music.core.components.SwipeToQueueContainer
 import com.nocturne.music.core.components.TrackActionRow
 import com.nocturne.music.core.components.TrackActionViewModel
 import com.nocturne.music.core.components.LikeButton
+import com.nocturne.music.core.components.dockBottomContentPadding
 import com.nocturne.music.core.components.elasticListOverscrollItem
 import com.nocturne.music.core.components.pressableScale
 import com.nocturne.music.core.components.tapHapticClickable
@@ -219,7 +220,7 @@ fun AlbumScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .landscapeSafeHorizontalPadding(),
-                                    contentPadding = PaddingValues(bottom = 140.dp)
+                                    contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp))
                                 ) {
                                 // Header
                                 item(key = "header") {

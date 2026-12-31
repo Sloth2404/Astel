@@ -22,7 +22,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyRow
+import com.nocturne.music.core.components.dockBottomContentPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -114,14 +116,6 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.hazeEffect
 import kotlin.math.roundToInt
-import com.nocturne.music.core.components.SectionStartSelector
-import com.nocturne.music.core.components.rememberSectionSnapFlingBehavior
-
-// Action buttons and the pager are part of the header / top-songs section rather than
-// standalone sections, so flings settle on the heading above them.
-private val ArtistSectionStarts = SectionStartSelector { _, key ->
-    key != "artist_actions" && key != "top_songs_pager"
-}
 
 // Scroll-driven hero transition. At progress 0 the hero is sharp; by the time the
 // artist header item has scrolled off, the fixed backdrop is heavily blurred, zoomed
@@ -304,6 +298,12 @@ fun SharedArtistProfileContent(
     val artistHeaderHeight = artHeight + 20.dp
     val artistHeaderCollapsePx = with(LocalDensity.current) { artistHeaderHeight.toPx() }.coerceAtLeast(1f)
     val listState = rememberLazyListState()
+    // Top Songs is a horizontally paged row of columns: remember its own state + snapping fling
+    // behavior so every swipe/flick settles cleanly on a column boundary instead of resting
+    // halfway between two columns.
+    val topSongsListState = rememberLazyListState()
+    val topSongsSnapFling = rememberSnapFlingBehavior(lazyListState = topSongsListState)
+    val dockBottomPadding = dockBottomContentPadding(extra = 24.dp)
     val heroScrollProgress = remember(listState, artistHeaderCollapsePx) {
         derivedStateOf {
             // Drive the hero transform from the real LazyColumn scroll offset. Once the header
@@ -537,15 +537,15 @@ fun SharedArtistProfileContent(
                 listState = listState,
                 headerCount = if (results.isNotEmpty()) 2 else 1
             )
-            val listSnapFling = rememberSectionSnapFlingBehavior(listState, ArtistSectionStarts)
             CompositionLocalProvider(LocalOverscrollFactory provides listOverscroll.factory) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .landscapeSafeHorizontalPadding(),
-                contentPadding = PaddingValues(bottom = 120.dp),
-                flingBehavior = listSnapFling
+                // Clear the floating mini-player + bottom navigation row (and system nav bar)
+                // so the final section can scroll fully above the dock.
+                contentPadding = PaddingValues(bottom = dockBottomPadding)
             ) {
                 // Header Spacer & Logo / Name
                 item(key = "artist_header") {
@@ -797,6 +797,8 @@ fun SharedArtistProfileContent(
                             val columnWidth = (configuration.screenWidthDp.dp - 44.dp).coerceAtMost(360.dp)
 
                             LazyRow(
+                                state = topSongsListState,
+                                flingBehavior = topSongsSnapFling,
                                 contentPadding = PaddingValues(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {

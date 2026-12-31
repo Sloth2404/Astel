@@ -5,6 +5,7 @@ import com.nocturne.music.theme.NocturneThemeColors
 import com.nocturne.music.core.ui.backdropSource
 import com.nocturne.music.core.components.detailBackGlass
 import com.nocturne.music.core.components.detailBackGlassSource
+import com.nocturne.music.core.components.dockBottomContentPadding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
@@ -247,7 +248,7 @@ fun PlaylistScreen(
                 .fillMaxSize()
                 .detailBackGlassSource(localHazeState)
                 .background(NocturneThemeColors.canvas),
-            contentPadding = PaddingValues(bottom = if (isSelectionModeActive) 120.dp else 120.dp),
+            contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp)),
             flingBehavior = listSnapFling
         ) {
         item(key = "playlist_hero_header") {

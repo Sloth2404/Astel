@@ -63,6 +63,7 @@ import com.nocturne.music.core.components.pressableScale
 import com.nocturne.music.core.components.tapHapticClickable
 import com.nocturne.music.core.components.TrackActionRow
 import com.nocturne.music.core.components.TrackActionViewModel
+import com.nocturne.music.core.components.dockBottomContentPadding
 import com.nocturne.music.core.components.elasticListOverscrollItem
 import com.nocturne.music.core.components.rememberElasticListOverscroll
 import com.nocturne.music.core.components.SwipeToQueueContainer
@@ -145,7 +146,7 @@ fun LikedSongsScreen(
                 .fillMaxSize()
                 .detailBackGlassSource(backGlassBackdrop)
                 .background(NocturneThemeColors.canvas),
-            contentPadding = PaddingValues(bottom = 120.dp)
+            contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp))
         ) {
         item(key = "liked_hero_header") {
             // Hero Header

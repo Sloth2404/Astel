@@ -1,22 +1,30 @@
 {
-  "versionCode": 62,
-  "versionName": "1.8.53",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.53/Astel-v1.8.53-release.apk",
+  "versionCode": 63,
+  "versionName": "1.8.54",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.54/Astel-v1.8.54-release.apk",
   "size": "64.1 MB",
   "releaseDate": "31 December 2026",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Editorial Hot Picks covers",
-      "description": "Hot Picks for You now uses large rounded editorial cards with rich gradient backdrops, subtle ring texture, composed circular artist artwork, a small Astel mark and a clear two-line label and title over a readability scrim."
+      "title": "Refined bottom dock and standalone Search pill",
+      "description": "The bottom navigation now sits slightly lower above the system navigation bar, keeps only Home, New and Library in the main pill, and gives Search its own separate glass pill. The mini-player is slimmer and more compact while keeping comfortable touch targets."
     },
     {
-      "title": "Real recommendation mixes",
-      "description": "Up to four cards per refresh are built from your real discovery picks and listening signals, including artists from your rotation, heavy rotation and speed dial. Cards only feature grounded artists, keep every pick on a single card, and stay honest on a cold start."
+      "title": "Navigation stays on artist and browsing pages",
+      "description": "The bottom navigation pill and mini-player now remain visible together on artist, album, playlist, category, history and library browsing screens, and list content clears the dock with safe-area-aware padding."
     },
     {
-      "title": "Peek carousel and mix playback",
-      "description": "Cards scroll horizontally with part of the next cover visible and load fixed-size cached artwork without flicker. Tapping a card queues its real recommendation mix through the existing player; long-press opens the existing track actions."
+      "title": "Direct recent-search actions",
+      "description": "Tapping a recently searched song now starts playback immediately without running another search or opening results. Recent artists and albums open their own pages directly, with item type and identity preserved in history."
+    },
+    {
+      "title": "Smooth artist scrolling and snapping Top Songs",
+      "description": "The artist page no longer jumps between sections after a vertical fling, and the Top Songs row now snaps cleanly to whole columns on slow drags and fast flicks."
+    },
+    {
+      "title": "Cleaner Now Playing surface",
+      "description": "While Now Playing is open, Android 12+ now hides third-party overlay windows so floating text from other apps cannot cover playback artwork or controls. No playback information, system bars or controls are affected."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

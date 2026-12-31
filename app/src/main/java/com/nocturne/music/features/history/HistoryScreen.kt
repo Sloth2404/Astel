@@ -54,6 +54,7 @@ import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.nocturne.music.core.components.NocturneDialog
+import com.nocturne.music.core.components.dockBottomContentPadding
 import com.nocturne.music.core.components.elasticListOverscrollItem
 import com.nocturne.music.core.components.rememberElasticListOverscroll
 import com.nocturne.music.core.data.HistoryItem
@@ -240,7 +241,7 @@ fun HistoryScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .landscapeSafeHorizontalPadding(),
-                        contentPadding = PaddingValues(bottom = 120.dp),
+                        contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp)),
                         flingBehavior = listSnapFling
                     ) {
                         // ── 1. Grand History Header (Above Most Listened Card) ─
@@ -858,7 +859,7 @@ private fun TopSongsDetailPage(
             modifier = Modifier
                 .fillMaxSize()
                 .landscapeSafeHorizontalPadding(),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp)),
             flingBehavior = topSongsSnapFling
         ) {
             item(key = "top_songs_spacer") {
@@ -1102,7 +1103,7 @@ private fun TopArtistsDetailPage(
             modifier = Modifier
                 .fillMaxSize()
                 .landscapeSafeHorizontalPadding(),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp)),
             flingBehavior = topArtistsSnapFling
         ) {
             item(key = "top_artists_spacer") {
@@ -1347,7 +1348,7 @@ private fun TopAlbumsDetailPage(
             modifier = Modifier
                 .fillMaxSize()
                 .landscapeSafeHorizontalPadding(),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp)),
             flingBehavior = topAlbumsSnapFling
         ) {
             item(key = "top_albums_spacer") {

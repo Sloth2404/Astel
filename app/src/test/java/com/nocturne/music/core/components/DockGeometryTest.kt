@@ -10,29 +10,43 @@ class DockGeometryTest {
 
     @Test
     fun stackedBarsHaveIndependentHeightsAndVisibleGap() {
-        assertEquals(64.dp, DockGeometry.BarHeight)
-        assertEquals(10.dp, DockGeometry.BarGap)
+        assertEquals(60.dp, DockGeometry.BarHeight)
+        assertEquals(8.dp, DockGeometry.BarGap)
         assertEquals(12.dp, DockGeometry.HorizontalMargin)
-        assertEquals(10.dp, DockGeometry.BottomMargin)
+        assertEquals(4.dp, DockGeometry.BottomMargin)
         // Total dock height above the system navigation inset.
         assertEquals(
-            148.dp,
+            132.dp,
+            DockGeometry.TotalDockHeight,
+        )
+        assertEquals(
             DockGeometry.BarHeight * 2 + DockGeometry.BarGap + DockGeometry.BottomMargin,
+            DockGeometry.TotalDockHeight,
         )
         // Mini-player is a full capsule; the navigation bar keeps its own rounded-rect shape.
-        assertEquals(DockGeometry.BarHeight / 2, 32.dp)
+        assertEquals(DockGeometry.BarHeight / 2, 30.dp)
         assertEquals(24.dp, DockGeometry.NavCornerRadius)
         assertNotEquals(DockGeometry.BarHeight / 2, DockGeometry.NavCornerRadius)
     }
 
     @Test
+    fun miniPlayerIsSlimmerThanNavigationRow() {
+        // Horizontal inset adds 18dp per side on top of the shared 12dp dock margin.
+        assertEquals(30.dp, DockGeometry.MiniPlayerSideMargin)
+        assertTrue(DockGeometry.MiniPlayerSideMargin > DockGeometry.HorizontalMargin)
+        assertEquals(76.dp, DockGeometry.SearchPillWidth)
+        assertEquals(8.dp, DockGeometry.NavPillGap)
+        assertTrue(DockGeometry.NavPillGap > 0.dp)
+    }
+
+    @Test
     fun miniPlayerArtworkIsCenteredInCapsuleAndLeavesGapBeforeText() {
-        assertEquals(44.dp, DockGeometry.ArtworkSize)
+        assertEquals(40.dp, DockGeometry.ArtworkSize)
         assertEquals(
             (DockGeometry.BarHeight - DockGeometry.ArtworkSize) / 2,
             DockGeometry.ArtworkInset,
         )
-        assertEquals(64.dp, DockGeometry.TitleStartFromLeft)
+        assertEquals(58.dp, DockGeometry.TitleStartFromLeft)
         assertEquals(
             DockGeometry.ArtworkInset + DockGeometry.ArtworkSize + DockGeometry.TitleGap,
             DockGeometry.TitleStartFromLeft,
@@ -41,10 +55,10 @@ class DockGeometryTest {
 
     @Test
     fun playbackControlCentersMatchDockedCapsuleLayout() {
-        // Row: [prev 44][play 44][next 44] with 6dp end padding, zero spacing.
-        assertEquals(28.dp, DockGeometry.NextCenterFromRight)
-        assertEquals(72.dp, DockGeometry.PlayCenterFromRight)
-        assertEquals(116.dp, DockGeometry.PrevCenterFromRight)
+        // Row: [prev 44][play 44][next 44] with 2dp end padding, zero spacing.
+        assertEquals(24.dp, DockGeometry.NextCenterFromRight)
+        assertEquals(68.dp, DockGeometry.PlayCenterFromRight)
+        assertEquals(112.dp, DockGeometry.PrevCenterFromRight)
 
         // Centers are evenly spaced by one button width and stay inside the bar.
         assertEquals(
@@ -55,18 +69,19 @@ class DockGeometryTest {
             DockGeometry.ControlButtonSize,
             DockGeometry.PrevCenterFromRight - DockGeometry.PlayCenterFromRight,
         )
+        assertEquals(44.dp, DockGeometry.ControlButtonSize)
         assertTrue(DockGeometry.NextCenterFromRight > DockGeometry.ControlsEndPadding)
         assertTrue(DockGeometry.PrevCenterFromRight < DockGeometry.BarHeight * 2)
     }
 
     @Test
     fun titleColumnStillHasRoomOnCompactScreens() {
-        // 10 start + 44 art + 10 gap + 6 title-end + 6 controls-end + 3 x 44 buttons = 208dp.
-        assertEquals(208.dp, DockGeometry.MiniPlayerFixedWidth)
-        // 320dp-wide screen minus 2 x 12dp margins leaves ~88dp for flexible title/artist text.
-        val compactBarWidth = 320.dp - DockGeometry.HorizontalMargin * 2
+        // 10 start + 40 art + 8 gap + 4 title-end + 2 controls-end + 3 x 44 buttons = 196dp.
+        assertEquals(196.dp, DockGeometry.MiniPlayerFixedWidth)
+        // 320dp-wide screen minus 2 x 30dp slimmer side margins leaves 64dp for title/artist.
+        val compactBarWidth = 320.dp - DockGeometry.MiniPlayerSideMargin * 2
         val flexibleTextWidth = compactBarWidth - DockGeometry.MiniPlayerFixedWidth
-        assertEquals(88.dp, flexibleTextWidth)
+        assertEquals(64.dp, flexibleTextWidth)
         assertTrue(flexibleTextWidth >= 64.dp)
     }
 }

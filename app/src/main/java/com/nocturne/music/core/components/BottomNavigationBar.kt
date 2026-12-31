@@ -13,6 +13,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,13 +22,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +71,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.music.core.components.editorial.EditorialColors
@@ -90,27 +95,37 @@ data class BottomNavItem(
  */
 internal object DockGeometry {
     /** Height shared by the floating mini-player bar and the floating navigation bar. */
-    val BarHeight = 64.dp
-    /** Visible gap between the mini-player (top) and the navigation bar (bottom). */
-    val BarGap = 10.dp
-    /** Outer margin between the floating bars and the screen edges / system navigation area. */
+    val BarHeight = 60.dp
+    /** Visible gap between the mini-player (top) and the navigation row (bottom). */
+    val BarGap = 8.dp
+    /** Outer margin between the floating dock and the screen edges / system navigation area. */
     val HorizontalMargin = 12.dp
-    val BottomMargin = 10.dp
+    /**
+     * Extra horizontal inset applied only to the mini-player, making it noticeably slimmer than
+     * the navigation row while preserving the same capsule shape and comfortable touch targets.
+     */
+    val MiniPlayerHorizontalInset = 18.dp
+    /** Distance kept between the bottom navigation row and the system navigation inset. */
+    val BottomMargin = 4.dp
     /** Independent corner radius of the navigation bar (the mini-player is a full capsule). */
     val NavCornerRadius = 24.dp
+    /** Gap that separates the standalone Search pill from the main navigation pill. */
+    val NavPillGap = 8.dp
+    /** Width of the standalone Search pill. */
+    val SearchPillWidth = 76.dp
 
     // Mini-player internals
-    val ArtworkSize = 44.dp
+    val ArtworkSize = 40.dp
     val ArtworkInset = 10.dp
-    val TitleGap = 10.dp
-    val ControlsEndPadding = 6.dp
+    val TitleGap = 8.dp
+    val ControlsEndPadding = 2.dp
     val ControlButtonSize = 44.dp
-    val TitleEndPadding = 6.dp
+    val TitleEndPadding = 4.dp
 
     /** Horizontal start of the title/artist block measured from the bar's left edge. */
     val TitleStartFromLeft = ArtworkInset + ArtworkSize + TitleGap
     /** Vertical center of the title line measured from the bar's top edge. */
-    val TitleCenterY = 24.dp
+    val TitleCenterY = 23.dp
     /** Control centers measured from the bar's right edge. */
     val PlayCenterFromRight = ControlsEndPadding + ControlButtonSize + ControlButtonSize / 2
     val NextCenterFromRight = ControlsEndPadding + ControlButtonSize / 2
@@ -119,6 +134,24 @@ internal object DockGeometry {
     /** Fixed horizontal space taken by artwork + gaps + controls inside the mini-player. */
     val MiniPlayerFixedWidth = ArtworkInset + ArtworkSize + TitleGap + TitleEndPadding +
         ControlsEndPadding + ControlButtonSize * 3
+
+    /** Mini-player outer margins include the shared dock margin plus its extra slim inset. */
+    val MiniPlayerSideMargin = HorizontalMargin + MiniPlayerHorizontalInset
+
+    /** Height of the complete dock (mini-player + gap + navigation) above the system nav inset. */
+    val TotalDockHeight = BarHeight * 2 + BarGap + BottomMargin
+}
+
+/**
+ * Bottom clearance (in dp) that keeps scrollable content fully readable above the floating
+ * mini-player, the navigation row and the Android system navigation bar. Uses the live
+ * navigation-bar inset so gesture and three-button navigation both leave the last item visible.
+ */
+@Composable
+fun dockBottomContentPadding(extra: Dp = 24.dp): Dp {
+    val density = LocalDensity.current
+    val navBarInset = WindowInsets.navigationBars.getBottom(density)
+    return with(density) { navBarInset.toDp() } + DockGeometry.TotalDockHeight + extra
 }
 
 /** Fully rounded capsule for the mini-player; the morph overlay starts from `height / 2`. */
@@ -168,14 +201,8 @@ fun BottomNavigationBar(
     modifier: Modifier = Modifier
 ) {
     val isLandscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-    val isSecondaryScreen = (currentRoute.startsWith("category/") ||
-        currentRoute == "liked_songs" ||
-        currentRoute == "history" ||
-        currentRoute.startsWith("library/") ||
-        currentRoute.startsWith("playlist/") ||
-        currentRoute.startsWith("album/") ||
-        currentRoute.startsWith("artist/") ||
-        currentRoute.startsWith("remote_playlist/")) && hasTrack
+    val mainItems = remember(items) { items.filterNot { it.route == "search" } }
+    val searchItem = remember(items) { items.firstOrNull { it.route == "search" } }
 
     Box(
         modifier = modifier
@@ -210,7 +237,9 @@ fun BottomNavigationBar(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DockGeometry.MiniPlayerHorizontalInset),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         MiniPlayerBar(
@@ -233,23 +262,43 @@ fun BottomNavigationBar(
                             },
                             artworkAlphaProvider = artworkAlphaProvider
                         )
-                        // Visible gap only between the two stacked bars.
-                        if (!isSecondaryScreen) {
-                            Spacer(modifier = Modifier.height(DockGeometry.BarGap))
-                        }
+                        // Visible gap only between the two stacked components.
+                        Spacer(modifier = Modifier.height(DockGeometry.BarGap))
                     }
                 }
 
                 // ── 2. Bottom navigation (below, independent rounded bar) ───────────
-                if (!isSecondaryScreen) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(DockGeometry.BarHeight),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     BottomNavBar(
-                        items = items,
+                        items = mainItems,
                         currentRoute = currentRoute,
                         hazeState = hazeState,
                         isMorphOverlayActiveProvider = isMorphOverlayActiveProvider,
                         expansionProgressProvider = expansionProgressProvider,
-                        onItemClick = onItemClick
+                        onItemClick = onItemClick,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
+                    if (searchItem != null) {
+                        Spacer(modifier = Modifier.width(DockGeometry.NavPillGap))
+                        SearchNavPill(
+                            item = searchItem,
+                            selected = currentRoute == searchItem.route,
+                            hazeState = hazeState,
+                            isMorphOverlayActiveProvider = isMorphOverlayActiveProvider,
+                            expansionProgressProvider = expansionProgressProvider,
+                            onItemClick = onItemClick,
+                            modifier = Modifier
+                                .width(DockGeometry.SearchPillWidth)
+                                .fillMaxHeight()
+                        )
+                    }
                 }
             }
         }
@@ -331,11 +380,11 @@ private fun BottomNavBar(
     hazeState: HazeState,
     isMorphOverlayActiveProvider: () -> Boolean,
     expansionProgressProvider: () -> Float,
-    onItemClick: (String) -> Unit
+    onItemClick: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .height(DockGeometry.BarHeight)
             .graphicsLayer {
                 // Slide the navigation bar below the viewport early in the player expansion.
@@ -368,6 +417,83 @@ private fun BottomNavBar(
     }
 }
 
+/**
+ * Search lives in its own floating pill next to the main navigation pill. It shares the exact
+ * height, corner language, glass material and player-expansion handoff of the main pill so the
+ * row stays cohesive while Search remains visually separated.
+ */
+@Composable
+private fun SearchNavPill(
+    item: BottomNavItem,
+    selected: Boolean,
+    hazeState: HazeState,
+    isMorphOverlayActiveProvider: () -> Boolean,
+    expansionProgressProvider: () -> Float,
+    onItemClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val navAccent = Color(0xFFFA2D48)
+    val shape = NavBarShape
+    Box(
+        modifier = modifier
+            .height(DockGeometry.BarHeight)
+            .graphicsLayer {
+                val p = expansionProgressProvider()
+                val slideOut = FastOutSlowInEasing.transform((p / 0.26f).coerceIn(0f, 1f))
+                translationY = 96.dp.toPx() * slideOut
+            }
+            .drawWithContent {
+                if (expansionProgressProvider() < 0.26f) drawContent()
+            }
+            .then(
+                if (isMorphOverlayActiveProvider()) {
+                    Modifier
+                        .clip(shape)
+                        .frozenPlayerGlassSurface(strength = { 1f }, imageOpacity = 0.48f)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.15f), shape)
+                } else {
+                    Modifier.nocturneMinimalGlassEffect(hazeState, shape)
+                }
+            )
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(navAccent.copy(alpha = 0.18f))
+                        .border(1.dp, navAccent.copy(alpha = 0.55f), shape)
+                } else Modifier
+            )
+            .clickable(
+                enabled = !isMorphOverlayActiveProvider() && expansionProgressProvider() < 0.05f,
+                role = Role.Tab,
+                onClick = { if (!selected) onItemClick(item.route) }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                tint = if (selected) navAccent else EditorialColors.textPrimary,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = if (selected) navAccent else EditorialColors.textPrimary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
 @Composable
 private fun BottomNavItems(
     items: List<BottomNavItem>,
@@ -380,19 +506,23 @@ private fun BottomNavItems(
         currentRoute == "liked_songs" -> "library"
         currentRoute.startsWith("playlist/") -> "library"
         currentRoute.startsWith("library/") -> "library"
+        currentRoute == "history" -> "library"
         else -> currentRoute
     }
-    val selectedIndex = items.indexOfFirst { it.route == effectiveRoute }.coerceAtLeast(0)
+    // Secondary browsing routes (artist, album, remote playlist) do not belong to a single main
+    // tab: no main tab is highlighted while Search keeps its own separate selection pill.
+    val selectedIndex = items.indexOfFirst { it.route == effectiveRoute }
+    val hasSelection = selectedIndex >= 0
     val navAccent = Color(0xFFFA2D48)
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
 
-    val motion = remember { LiquidPillMotion(coroutineScope, selectedIndex) }
+    val motion = remember { LiquidPillMotion(coroutineScope, selectedIndex.coerceAtLeast(0)) }
     var isDragging by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedIndex) {
-        if (!isDragging && motion.index != selectedIndex) {
+        if (!isDragging && selectedIndex >= 0 && motion.index != selectedIndex) {
             motion.animateTo(selectedIndex)
         }
     }
@@ -500,10 +630,12 @@ private fun BottomNavItems(
             },
         contentAlignment = Alignment.CenterStart
     ) {
-        LiquidSelectionPill(
-            motion = motion,
-            itemCount = itemCount
-        )
+        if (hasSelection) {
+            LiquidSelectionPill(
+                motion = motion,
+                itemCount = itemCount
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -528,7 +660,7 @@ private fun BottomNavItems(
                             .graphicsLayer {
                                 // Reading motion.position inside the layer block keeps the liquid
                                 // drag animation free of recompositions.
-                                val dist = Math.abs(motion.position - index)
+                                val dist = if (hasSelection) Math.abs(motion.position - index) else 2f
                                 val progress = (1f - dist).coerceIn(0f, 1f)
                                 alpha = 0.58f + 0.42f * progress
                                 val scale = 1f + 0.08f * progress
@@ -547,7 +679,7 @@ private fun BottomNavItems(
                         color = if (index == selectedIndex) navAccent else EditorialColors.textPrimary,
                         maxLines = 1,
                         modifier = Modifier.graphicsLayer {
-                            val dist = Math.abs(motion.position - index)
+                            val dist = if (hasSelection) Math.abs(motion.position - index) else 2f
                             val progress = (1f - dist).coerceIn(0f, 1f)
                             alpha = 0.6f + 0.4f * progress
                         }

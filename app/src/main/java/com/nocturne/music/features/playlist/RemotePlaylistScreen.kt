@@ -57,6 +57,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.HazeInputScale
 import com.nocturne.music.core.ui.optimizedHazeEffect
+import com.nocturne.music.core.components.dockBottomContentPadding
 import com.nocturne.music.core.components.elasticListOverscrollItem
 import com.nocturne.music.core.components.pressableScale
 import com.nocturne.music.core.components.tapHapticClickable
@@ -169,7 +170,7 @@ fun RemotePlaylistScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .landscapeSafeHorizontalPadding(),
-                                contentPadding = PaddingValues(bottom = 140.dp)
+                                contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp))
                             ) {
                                 item(key = "header") {
                                     ReleaseHeader(

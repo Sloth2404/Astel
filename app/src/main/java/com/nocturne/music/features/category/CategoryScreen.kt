@@ -54,6 +54,7 @@ import coil.imageLoader
 import com.nocturne.music.core.components.SwipeToQueueContainer
 import com.nocturne.music.core.components.TrackActionRow
 import com.nocturne.music.core.components.TrackActionViewModel
+import com.nocturne.music.core.components.dockBottomContentPadding
 import com.nocturne.music.core.components.elasticListOverscrollItem
 import com.nocturne.music.core.components.pressableScale
 import com.nocturne.music.core.components.tapHapticClickable
@@ -379,7 +380,7 @@ private fun StandardCategoryContent(
             CompositionLocalProvider(LocalOverscrollFactory provides listOverscroll.factory) {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(bottom = 140.dp),
+                    contentPadding = PaddingValues(bottom = dockBottomContentPadding(extra = 24.dp)),
                     modifier = Modifier
                         .fillMaxSize()
                         .landscapeSafeHorizontalPadding()
@@ -594,7 +595,7 @@ private fun CategoryShelvesContent(
                     .fillMaxSize()
                     .landscapeSafeHorizontalPadding()
                     .detailBackGlassSource(hazeState),
-                contentPadding = PaddingValues(top = 64.dp, bottom = 160.dp),
+                contentPadding = PaddingValues(top = 64.dp, bottom = dockBottomContentPadding(extra = 24.dp)),
                 flingBehavior = shelvesSnapFling
             ) {
                 item(key = "category_shelves_title") {

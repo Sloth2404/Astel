@@ -62,7 +62,6 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -287,7 +286,7 @@ fun NocturneApp(
     val activeThemeForBars = NocturneThemeColors.theme
     val morphController = rememberPlayerMorphController()
     val editorialLightBars = activeThemeForBars == com.nocturne.music.theme.AppThemeMode.PAPER && (
-        currentRoute in setOf("home", "browse", "radio", "library", "search") ||
+        currentRoute in setOf("home", "browse", "library", "search") ||
             currentRoute.startsWith("library/")
         ) && !morphController.isVisible
     val barIconView = androidx.compose.ui.platform.LocalView.current
@@ -370,7 +369,6 @@ fun NocturneApp(
         listOf(
             BottomNavItem("Home", Icons.Rounded.Home, "home"),
             BottomNavItem("New", Icons.Rounded.GridView, "browse"),
-            BottomNavItem("Radio", Icons.Rounded.Sensors, "radio"),
             BottomNavItem("Library", Icons.Rounded.LibraryMusic, "library"),
             BottomNavItem("Search", Icons.Rounded.Search, "search")
         )
@@ -499,7 +497,10 @@ fun NocturneApp(
     val playbackState = playbackController.playbackState.collectAsStateWithLifecycle()
     val hasTrack by remember { androidx.compose.runtime.derivedStateOf { playbackState.value.currentMediaItem != null } }
     val isAbout = currentRoute == "about" || currentRoute == "sources"
-    val showBottomNav = ((currentRoute in bottomNavRoutes) || (isSecondaryScreen && hasTrack)) && !isAbout &&
+    // The bottom navigation pill stays available on every primary tab and every browsing/detail
+    // screen (artist, album, playlist, category, liked songs, history, library collections).
+    // Only the full-screen dedicated Search surface and the full-screen Now Playing overlay hide it.
+    val showBottomNav = ((currentRoute in bottomNavRoutes) || isSecondaryScreen) && !isAbout &&
         !(currentRoute == "search" && isSearchExpanded)
     LaunchedEffect(currentRoute) {
         if (currentRoute != "search" && isSearchExpanded) isSearchExpanded = false
@@ -584,15 +585,6 @@ fun NocturneApp(
                     com.nocturne.music.features.search.EditorialBrowseScreen(
                         onCategoryNavigate = navigateToCategory,
                         onSearchClick = navigateToSearchTab,
-                    )
-                }
-                composable("radio") {
-                    com.nocturne.music.features.home.RadioScreen(
-                        onTrackLoadingChanged = { loading -> isLoadingTrack = loading },
-                        onArtistNavigate = { browseId -> navController.safeNavigate("artist/$browseId") },
-                        onAlbumNavigate = { browseId -> navController.safeNavigate("album/$browseId") },
-                        onPlaylistNavigate = { browseId -> navController.safeNavigate("remote_playlist/$browseId") },
-                        onBrowseClick = { navigatePrimary("browse") },
                     )
                 }
                 composable("search") {

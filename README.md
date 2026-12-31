@@ -9,7 +9,7 @@ Kotlin, Jetpack Compose and AndroidX Media3. It combines an artwork-first editor
 multi-source streaming, offline downloads, synchronized lyrics, a full queue/radio engine and
 background playback.
 
-Current release: **v1.8.53** (`versionCode 62`) · Package: `com.nocturne.music`
+Current release: **v1.8.54** (`versionCode 63`) · Package: `com.nocturne.music`
 Minimum Android: **7.0 (API 24)** · Target SDK: **35**
 
 > **Astel rebrand:** the app name, launcher icon, adaptive/themed icons, notification icon,
@@ -28,12 +28,10 @@ each major visual release; earlier release notes in `docs/` remain historical re
 | Listen Now | Now Playing |
 | --- | --- |
 | <img src="Preview/home.jpg" width="240" alt="Listen Now screen" /> | <img src="Preview/now-playing.jpg" width="240" alt="Now Playing screen" /> |
-| **New** | **Radio** |
-| <img src="Preview/new.jpg" width="240" alt="New / Browse screen" /> | <img src="Preview/radio.jpg" width="240" alt="Radio screen" /> |
-| **Library** | **Search** |
-| <img src="Preview/library.jpg" width="240" alt="Library screen" /> | <img src="Preview/search.jpg" width="240" alt="Search screen" /> |
-| **Paper light theme** | **Icon-only Now Playing controls** |
-| <img src="Preview/paper.jpg" width="240" alt="Paper light theme" /> | Six floating white controls over the full-bleed artwork gradient — no circular backgrounds. |
+| **New** | **Library** |
+| <img src="Preview/new.jpg" width="240" alt="New / Browse screen" /> | <img src="Preview/library.jpg" width="240" alt="Library screen" /> |
+| **Search** | **Paper light theme** |
+| <img src="Preview/search.jpg" width="240" alt="Search screen" /> | <img src="Preview/paper.jpg" width="240" alt="Paper light theme" /> |
 
 ## Project ownership & credits
 
@@ -58,8 +56,6 @@ Monochrome. All third-party trademarks belong to their respective owners.
   press-and-hold quick actions, and an offline/empty fallback for new profiles.
 - **New / Browse:** data-driven discovery built from real catalog moods and genres with a
   featured hero and two-column artwork cards.
-- **Radio:** starts endless song radio from real listening-history seeds and surfaces catalog
-  radio/mix shelves, with an explicit empty state when the provider has none.
 - **Library:** real Playlists, Artists, Albums and Songs collections; Recently Added;
   playlist creation/editing/import; downloaded folders; local music; sort, history and local
   folder import. Tap-to-play and Play All/Shuffle use the shared playback controller.
@@ -132,7 +128,7 @@ app/
       components/                   Shared UI including editorial design system
       download/ notifications/ settings/ shows/ updater/ utils/
     features/
-      home/                         Listen Now + Radio (HomeViewModel, RadioScreen, ListenNowScreen)
+      home/                         Listen Now + editorial Hot Picks (HomeViewModel, ListenNowScreen, HomeHotPicksSection)
       search/                       New/Browse + Search (EditorialBrowseScreen, EditorialSearchScreen)
       library/                      Library, Liked Songs, Playlists, dialog host
       album/ artist/ category/      Detail destinations
@@ -229,6 +225,7 @@ outputs and local IDE files are excluded by [`.gitignore`](.gitignore).
 - [`docs/REPO_RENAME_V1.8.48.md`](docs/REPO_RENAME_V1.8.48.md) — GitHub repository renamed to `Sloth2404/Astel` (updater, links and release URLs updated)
 - [`docs/APPLE_SEARCH_REDESIGN_V1.8.52.md`](docs/APPLE_SEARCH_REDESIGN_V1.8.52.md) - Apple Music-inspired Search landing, dedicated search screen and persistent search history
 - [`docs/HOT_PICKS_REDESIGN_V1.8.53.md`](docs/HOT_PICKS_REDESIGN_V1.8.53.md) - editorial Hot Picks carousel with real artist portraits, grounded recommendation mixes and queued mix playback
+- [`docs/UI_NAV_ARTIST_SEARCH_V1.8.54.md`](docs/UI_NAV_ARTIST_SEARCH_V1.8.54.md) - refined bottom dock with standalone Search pill, browsing-screen navigation, direct recent-search actions, smooth artist scrolling, snapping Top Songs and Now Playing overlay suppression
 - [`docs/SEEKBAR_BUFFERING_V1.8.51.md`](docs/SEEKBAR_BUFFERING_V1.8.51.md) - cleaner Now Playing top bar, thumb-less seekbar and seekbar buffering shimmer
 - [`docs/SWIPE_TRANSITION_V1.8.50.md`](docs/SWIPE_TRANSITION_V1.8.50.md) - Apple Music-style swipe track transition (metadata fade first, stationary artwork crossfade)
 - [`docs/UPDATE_BRIDGE_V1.8.49.md`](docs/UPDATE_BRIDGE_V1.8.49.md) — restored in-app installer and legacy v1.8.47 update bridge at `Sloth2404/Nocturne`
