@@ -278,7 +278,29 @@ object MonochromeSessionManager {
         notifySessionNeeded(reason = "foreground")
     }
 
+    /**
+     * The verification dialog is only for sessions that actually need (re)verification. Tapping a
+     * session row whose session is still active/verified must never launch a challenge or surface
+     * a session-exchange error - that was the "active lossless session giving error" bug.
+     */
+    internal fun shouldOpenInteractivePrompt(
+        hasValidSession: Boolean,
+        sessionAlert: Boolean,
+        interactiveRequired: Boolean,
+    ): Boolean = !(hasValidSession && !sessionAlert && !interactiveRequired)
+
     fun openInteractivePrompt() {
+        val prefs = prefsManager ?: return
+        if (!shouldOpenInteractivePrompt(
+                hasValidSession = prefs.hasValidMonochromeSession(),
+                sessionAlert = MonochromeSource.sessionRequiredAlert.value,
+                interactiveRequired = interactiveRequired,
+            )
+        ) {
+            _interactivePromptVisible.value = false
+            _lastError.value = null
+            return
+        }
         cancelBackgroundTimers()
         activeVerifyJob?.cancel()
         activeVerifyJob = null

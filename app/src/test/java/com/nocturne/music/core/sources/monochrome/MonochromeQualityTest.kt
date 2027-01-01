@@ -311,4 +311,40 @@ class MonochromeQualityTest {
         assertTrue(MonochromeSessionManager.BACKGROUND_CHALLENGE_TIMEOUT_MS in 3_000L..15_000L)
         assertTrue(MonochromeSessionManager.POLL_INTERVAL_MS in 100L..1_000L)
     }
+
+    @Test
+    fun `active verified session never opens the interactive verification prompt`() {
+        // Active + no alert + not flagged interactive -> do not launch the challenge dialog.
+        assertFalse(
+            MonochromeSessionManager.shouldOpenInteractivePrompt(
+                hasValidSession = true,
+                sessionAlert = false,
+                interactiveRequired = false,
+            )
+        )
+
+        // Missing/expired session, a server session alert, or an explicit interactive requirement
+        // all still open the dialog so the user can verify or renew.
+        assertTrue(
+            MonochromeSessionManager.shouldOpenInteractivePrompt(
+                hasValidSession = false,
+                sessionAlert = false,
+                interactiveRequired = false,
+            )
+        )
+        assertTrue(
+            MonochromeSessionManager.shouldOpenInteractivePrompt(
+                hasValidSession = true,
+                sessionAlert = true,
+                interactiveRequired = false,
+            )
+        )
+        assertTrue(
+            MonochromeSessionManager.shouldOpenInteractivePrompt(
+                hasValidSession = true,
+                sessionAlert = false,
+                interactiveRequired = true,
+            )
+        )
+    }
 }

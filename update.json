@@ -1,18 +1,14 @@
 {
-  "versionCode": 69,
-  "versionName": "1.8.60",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.60/Astel-v1.8.60-release.apk",
+  "versionCode": 70,
+  "versionName": "1.8.61",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.61/Astel-v1.8.61-release.apk",
   "size": "81.9 MB",
-  "releaseDate": "31 December 2026",
+  "releaseDate": "1 January 2027",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Four genuinely different Hot Picks covers",
-      "description": "Hot Picks for You no longer reuses one template with different colours. Each card in the refresh now has its own composition: a flat muted backdrop with a large hero artist circle and two supporting discs for featured artists, a purple/blue diagonal colour-block Discovery cover, a soft pink/peach gradient with oversized IN ROTATION display type, and a vivid green Fresh Finds cover with an outlined lightning motif and a third descriptive line."
-    },
-    {
-      "title": "Recently Played only shows manually played songs",
-      "description": "Home's Recently Played now includes only songs you explicitly started - by tapping a song, pressing Play/Shuffle, Next/Previous, picking a queue item, queuing it or playing from the widget. Album/playlist auto-advance, radio continuation, automix handoffs and speed-dial-only tracks no longer appear there, and an auto-play can no longer bump a manually played song. Full listening history on the History screen is unchanged."
+      "title": "Active Native Lossless session no longer errors",
+      "description": "Tapping the Native Lossless Session row while your session is already active/Verified no longer launches a new verification challenge or shows a session check error (such as HTTP 410). It now simply confirms that the session is active. The verification dialog still opens when a session is missing, expired, rejected by the server, or needs interactive renewal."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

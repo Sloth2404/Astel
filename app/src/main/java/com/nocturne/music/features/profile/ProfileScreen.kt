@@ -1114,7 +1114,16 @@ fun ProfileScreen(
                                     icon = Icons.Rounded.VerifiedUser,
                                     title = "Native Lossless Session",
                                     onClick = {
-                                        com.nocturne.music.core.sources.monochrome.MonochromeSessionManager.openInteractivePrompt()
+                                        val active = hasValidMonochromeSession && !monochromeSessionAlert
+                                        if (active) {
+                                            // An active session needs no verification: never open the
+                                            // challenge dialog (and its exchange error) just to inspect it.
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar("Native Lossless session is active")
+                                            }
+                                        } else {
+                                            com.nocturne.music.core.sources.monochrome.MonochromeSessionManager.openInteractivePrompt()
+                                        }
                                     },
                                     trailingContent = {
                                         Text(
