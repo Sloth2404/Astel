@@ -22,7 +22,6 @@ import com.nocturne.music.core.data.local.UserPreferencesManager
 import com.nocturne.music.core.download.DownloadQuality
 import com.nocturne.music.core.settings.AudioQuality
 import com.nocturne.music.core.sources.SourceRegistry
-import com.nocturne.music.core.sources.SourceResolver
 import com.nocturne.music.core.utils.NocturneLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -327,7 +326,7 @@ object MonochromeSessionManager {
         _lastError.value = null
         _status.value = VerificationStatus.VERIFIED
         MonochromeSource.clearSessionAlert()
-        SourceResolver.clearHostCooldown("monochrome.st")
+        MonochromeSource.clearMonochromeCooldowns()
         prefs.updateMonochromeSession(session, expiresAtSec)
         scheduleRenewalFromPrefs(prefs)
     }
@@ -475,7 +474,7 @@ object MonochromeSessionManager {
                         _lastError.value = null
                         _status.value = VerificationStatus.VERIFIED
                         MonochromeSource.clearSessionAlert()
-                        SourceResolver.clearHostCooldown("monochrome.st")
+                        MonochromeSource.clearMonochromeCooldowns()
                         prefs.updateMonochromeSession(session, expires)
                         scheduleRenewalFromPrefs(prefs)
                         NocturneLog.i(TAG, "Background Native Lossless verification succeeded ($reason, expires=$expires)")

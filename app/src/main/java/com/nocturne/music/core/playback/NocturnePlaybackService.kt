@@ -2339,7 +2339,7 @@ class NocturnePlaybackService : MediaLibraryService() {
             userPreferencesManager.monochromeSessionTokenFlow.drop(1).collect { token ->
                 if (token.isNotBlank()) {
                     com.nocturne.music.core.sources.monochrome.MonochromeSource.clearSessionAlert()
-                    SourceResolver.clearHostCooldown("monochrome.st")
+                    com.nocturne.music.core.sources.monochrome.MonochromeSource.clearMonochromeCooldowns()
                     refreshUpgradesForActivePlayback()
                 }
             }

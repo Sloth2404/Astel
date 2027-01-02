@@ -14,17 +14,20 @@ import com.nocturne.music.core.sources.StreamFormat
 import com.nocturne.music.core.sources.StreamRequest
 import com.nocturne.music.core.utils.NocturneLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -41,13 +44,30 @@ class MonochromeSource(
     companion object {
         private const val TAG = "MonochromeSource"
         private const val PROBE_TIMEOUT_MS = 2_500L
-        const val API_V2_DEFAULT_BASE = "https://apiv2.monochrome.st/default"
-        const val API_V2_CATALOG_BASE = "https://apiv2.monochrome.st/catalog"
-        const val API_V2_LISTEN_BASE = "https://apiv2.monochrome.st/listen"
-        const val SESSION_ENDPOINT = "https://apiv2.monochrome.st/session"
+        // Current Monochrome playback architecture (the old apiv2.monochrome.st host is retired
+        // and returns HTTP 410 for every path):
+        //  - Catalog/search: https://api.spectrima.org/api/catalog/...
+        //  - Playback JSON resolver: https://api.spectrima.org/api/v2/play/{id}?q=...
+        //    -> returns { url: "/api/media/audio/...", rid, quality, lossless, format, ... }
+        //  - Session exchange: POST https://api.jukebox.work/session {"token": turnstileToken}
+        const val API_CATALOG_BASE = "https://api.spectrima.org/api/catalog"
+        const val API_PLAY_BASE = "https://api.spectrima.org/api/v2/play"
+        const val API_MEDIA_BASE = "https://api.spectrima.org/api"
+        const val SESSION_ENDPOINT = "https://api.jukebox.work/session"
+        const val SESSION_ORIGIN = "https://monochrome.st"
         const val CHALLENGE_URL = "https://monochrome.st/challenge"
+        private const val SESSION_URL_HOST = "api.jukebox.work"
         private const val USER_AGENT = "NocturneMusic/3.5.3 (Android)"
         private val NUMERIC_SNOWFLAKE_REGEX = Regex("""^\d{17,20}$""")
+        private val MONOCHROME_HOST_ROOTS = listOf(
+            "monochrome.st",
+            "spectrima.org",
+            "jukebox.work",
+        )
+        private const val MAX_PLAY_ATTEMPTS = 3
+        private const val MAX_PLAY_TRANSIENT_RETRIES = 2
+        private const val MAX_PLAY_RATE_LIMIT_RETRIES = 6
+        private const val PLAY_NETWORK_BACKOFF_MS = 750L
 
         private val _sessionRequiredAlert = MutableStateFlow(false)
         val sessionRequiredAlert: StateFlow<Boolean> = _sessionRequiredAlert.asStateFlow()
@@ -63,9 +83,15 @@ class MonochromeSource(
         internal fun isMonochromeHostUrl(url: String?): Boolean {
             if (url.isNullOrBlank()) return false
             return runCatching {
-                val host = java.net.URI(url).host?.lowercase(Locale.ROOT).orEmpty()
-                host == "monochrome.st" || host.endsWith(".monochrome.st")
+                val host = URI(url).host?.lowercase(Locale.ROOT).orEmpty()
+                host.isNotEmpty() && MONOCHROME_HOST_ROOTS.any { root ->
+                    host == root || host.endsWith(".$root")
+                }
             }.getOrDefault(false)
+        }
+
+        fun clearMonochromeCooldowns() {
+            MONOCHROME_HOST_ROOTS.forEach(SourceResolver::clearHostCooldown)
         }
 
         internal fun extractSessionTokenFromUrl(url: String?): String? {
@@ -191,35 +217,70 @@ class MonochromeSource(
             return obj.optJSONObject("artist")?.optString("name")?.trim().orEmpty()
         }
 
-        internal fun buildListenUrl(
+        internal data class PlayResolution(
+            val url: String,
+            val rid: String?,
+            val quality: String?,
+            val lossless: Boolean?,
+            val format: String?,
+            val bitrate: Int?,
+            val source: String?,
+        )
+
+        internal fun buildPlayUrl(
             rawTrackId: String,
             tier: MonochromeFocusQuality,
-            sessionToken: String,
-            attempt: Int = 0,
+            failedRid: String? = null,
         ): String {
             val clean = normalizeTrackId(rawTrackId)
             val encodedId = URLEncoder.encode(clean, "UTF-8")
-            val sb = StringBuilder("$API_V2_LISTEN_BASE/$encodedId?q=${tier.listenParam}")
-            if (attempt > 0) {
-                sb.append("&n=").append(attempt)
-            }
-            if (sessionToken.isNotBlank()) {
-                sb.append("&s=").append(URLEncoder.encode(sessionToken, "UTF-8"))
+            val sb = StringBuilder("$API_PLAY_BASE/$encodedId?q=${tier.listenParam}")
+            if (!failedRid.isNullOrBlank()) {
+                sb.append("&failed=").append(URLEncoder.encode(failedRid, "UTF-8"))
             }
             return sb.toString()
         }
 
-        internal fun buildDefaultTrackUrl(rawTrackId: String, sessionToken: String): String {
-            val clean = normalizeTrackId(rawTrackId)
-            val sb = StringBuilder("$API_V2_DEFAULT_BASE/track/$clean")
-            if (sessionToken.isNotBlank()) {
-                sb.append("?s=").append(URLEncoder.encode(sessionToken, "UTF-8"))
-            }
-            return sb.toString()
+        /** Parses the JSON returned by `GET /api/v2/play/{id}?q=...`. */
+        internal fun parsePlayResponse(body: String): PlayResolution? {
+            if (body.isBlank()) return null
+            return runCatching {
+                val json = JSONObject(body)
+                val rawUrl = json.optString("url").trim()
+                if (rawUrl.isEmpty()) return null
+                PlayResolution(
+                    url = rawUrl,
+                    rid = json.optString("rid").trim().ifBlank { null },
+                    quality = json.optString("quality").trim().ifBlank { null },
+                    lossless = if (json.has("lossless")) json.optBoolean("lossless") else null,
+                    format = json.optString("format").trim().ifBlank { null },
+                    bitrate = json.optInt("bitrate", 0).takeIf { it > 0 },
+                    source = json.optString("source").trim().ifBlank { null },
+                )
+            }.getOrNull()
         }
 
-        internal fun buildStreamUrl(rawTrackId: String, tier: MonochromeFocusQuality, sessionToken: String): String =
-            buildListenUrl(rawTrackId, tier, sessionToken, attempt = 0)
+        /** Resolves the play response's relative media URL the same way the web client's `new URL(url, API)` does. */
+        internal fun resolvePlaybackUrl(rawUrl: String, apiBase: String = API_MEDIA_BASE): String? {
+            if (rawUrl.isBlank()) return null
+            return runCatching { URI(apiBase).resolve(rawUrl.trim()).toString() }
+                .getOrNull()
+                ?.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+        }
+
+        /**
+         * The web client only attaches the `s` session query parameter to URLs served from the
+         * session host (`api.jukebox.work`). The resolved Spectrima media URL is already signed by
+         * the play endpoint and must not have the session token injected.
+         */
+        internal fun appendSessionTokenIfRequired(url: String, sessionToken: String): String {
+            if (sessionToken.isBlank()) return url
+            return runCatching {
+                val parsed = url.toHttpUrlOrNull() ?: return url
+                if (!parsed.host.equals(SESSION_URL_HOST, ignoreCase = true)) return url
+                parsed.newBuilder().setQueryParameter("s", sessionToken).build().toString()
+            }.getOrDefault(url)
+        }
 
         internal fun parseStreamFormat(
             head: ByteArray,
@@ -360,12 +421,22 @@ class MonochromeSource(
                     .url(SESSION_ENDPOINT)
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .header("User-Agent", USER_AGENT)
+                    .header("Accept", "application/json")
+                    .header("Origin", SESSION_ORIGIN)
+                    .header("Referer", "$SESSION_ORIGIN/")
                     .build()
                 exchangeClient.newCall(req).execute().use { resp ->
                     val raw = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) {
+                        val serverCode = runCatching { JSONObject(raw).optString("error").trim() }.getOrNull()
                         NocturneLog.w(TAG, "Native Lossless session check failed HTTP ${resp.code}: ${raw.take(180)}")
-                        error("Native Lossless session check failed (HTTP ${resp.code})")
+                        error(
+                            if (serverCode.isNullOrBlank()) {
+                                "Native Lossless session check failed (HTTP ${resp.code})"
+                            } else {
+                                "Native Lossless session check failed (HTTP ${resp.code}: $serverCode)"
+                            }
+                        )
                     }
                     val json = JSONObject(raw)
                     val session = json.optString("session", "").trim()
@@ -398,8 +469,9 @@ class MonochromeSource(
         }
         runCatching {
             val req = Request.Builder()
-                .url("$API_V2_CATALOG_BASE/search/tracks?q=test&limit=1")
+                .url("$API_CATALOG_BASE/search/tracks?q=test&limit=1")
                 .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
                 .build()
             httpClient.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) SourceHealth.Ok("Native Lossless Online")
@@ -416,11 +488,12 @@ class MonochromeSource(
     ): List<SourceCandidate> = withContext(Dispatchers.IO) {
         if (!config.enabled || query.isBlank()) return@withContext emptyList()
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        val url = "$API_V2_CATALOG_BASE/search/tracks?q=$encoded&limit=${limit.coerceIn(1, 25)}"
+        val url = "$API_CATALOG_BASE/search/tracks?q=$encoded&limit=${limit.coerceIn(1, 25)}"
         runCatching {
             val req = Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
                 .build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
@@ -453,44 +526,166 @@ class MonochromeSource(
         val focusQuality = prefs?.monochromeFocusQuality ?: MonochromeFocusQuality.HI_RES_LOSSLESS
         val chain = focusQuality.fallbackChain(allowDolbyAtmos = request.wantsDolbyAtmos)
             .distinctBy { it.listenParam }
-        val isSnowflake = isNumericSnowflakeId(trackId)
 
         for (tier in chain) {
-            val candidates = buildList {
-                add(buildListenUrl(trackId, tier, sessionToken, attempt = 0))
-                if (tier.listenParam == "lossless" && isSnowflake) {
-                    add(buildDefaultTrackUrl(trackId, sessionToken))
-                }
-                add(buildListenUrl(trackId, tier, sessionToken, attempt = 1))
-            }
-            var skipListenRetries = false
-            for (probeUrl in candidates) {
-                if (skipListenRetries && probeUrl.startsWith(API_V2_LISTEN_BASE)) continue
-                if (SourceResolver.isStreamUrlOrHostCooledDown(probeUrl)) continue
-                when (val outcome = probeCandidateUrl(trackId, probeUrl, sessionToken, tier, focusQuality, prefs)) {
-                    is ProbeResult.Found -> return@withContext outcome.stream
-                    ProbeResult.SessionRequired -> return@withContext null
-                    ProbeResult.NotFoundOnListen -> {
-                        skipListenRetries = true
-                        continue
-                    }
-                    ProbeResult.RetryNextCandidate -> continue
-                }
+            when (val outcome = resolveTier(trackId, tier, focusQuality, sessionToken, prefs)) {
+                is TierResult.Found -> return@withContext outcome.stream
+                TierResult.SessionRequired -> return@withContext null
+                TierResult.NextTier -> continue
             }
         }
         null
     }
 
-    private fun probeCandidateUrl(
+    private suspend fun resolveTier(
         trackId: String,
-        probeUrl: String,
-        sessionToken: String,
         tier: MonochromeFocusQuality,
         focusQuality: MonochromeFocusQuality,
+        sessionToken: String,
         prefs: UserPreferencesManager?,
-    ): ProbeResult {
+    ): TierResult {
+        var failedRid: String? = null
+        for (attempt in 0 until MAX_PLAY_ATTEMPTS) {
+            val playUrl = buildPlayUrl(trackId, tier, failedRid)
+            if (SourceResolver.isStreamUrlOrHostCooledDown(playUrl)) {
+                NocturneLog.d(TAG, "Monochrome play endpoint cooled down for ${tier.listenParam}")
+                return TierResult.NextTier
+            }
+            when (val lookup = fetchPlayResolution(playUrl, sessionToken, prefs)) {
+                PlayLookup.SessionRequired -> return TierResult.SessionRequired
+                PlayLookup.Missing -> {
+                    NocturneLog.d(TAG, "Monochrome no playable result for $trackId q=${tier.listenParam}")
+                    return TierResult.NextTier
+                }
+                PlayLookup.Failed, is PlayLookup.Transient -> return TierResult.NextTier
+                is PlayLookup.Resolved -> {
+                    val resolvedUrl = resolvePlaybackUrl(lookup.resolution.url)
+                    if (resolvedUrl == null) {
+                        NocturneLog.w(TAG, "Monochrome play response had unusable media url for $trackId q=${tier.listenParam}")
+                        val nextFailed = lookup.resolution.rid ?: failedRid
+                        if (nextFailed.isNullOrBlank() || attempt + 1 >= MAX_PLAY_ATTEMPTS) {
+                            return TierResult.NextTier
+                        }
+                        failedRid = nextFailed
+                        continue
+                    }
+                    val audioUrl = appendSessionTokenIfRequired(resolvedUrl, sessionToken)
+                    when (val probe = probeAudioUrl(trackId, audioUrl, tier, focusQuality, sessionToken, prefs)) {
+                        is AudioProbe.Found -> return TierResult.Found(probe.stream)
+                        AudioProbe.SessionRequired -> return TierResult.SessionRequired
+                        AudioProbe.RetryWithNextSource -> {
+                            val nextFailed = lookup.resolution.rid ?: failedRid
+                            if (nextFailed.isNullOrBlank() || attempt + 1 >= MAX_PLAY_ATTEMPTS) {
+                                return TierResult.NextTier
+                            }
+                            failedRid = nextFailed
+                            continue
+                        }
+                    }
+                }
+            }
+        }
+        return TierResult.NextTier
+    }
+
+    /**
+     * Calls the playback resolver (`GET /api/v2/play/{id}?q=...`). The endpoint returns JSON with a
+     * short-lived media URL plus a `rid` that can be passed back as `failed` to try another source.
+     */
+    private suspend fun fetchPlayResolution(
+        playUrl: String,
+        sessionToken: String,
+        prefs: UserPreferencesManager?,
+    ): PlayLookup {
+        var transientAttempts = 0
+        var rateLimitAttempts = 0
+        while (true) {
+            val req = Request.Builder()
+                .url(playUrl)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
+                .header("Cache-Control", "no-cache")
+                .build()
+            val outcome = runCatching {
+                httpClient.newCall(req).execute().use { resp ->
+                    val code = resp.code
+                    val body = resp.body?.string().orEmpty()
+                    when {
+                        code == 401 || code == 403 -> {
+                            if (code == 401 || body.contains("SESSION_REQUIRED", ignoreCase = true)) {
+                                val invalidated = invalidateSessionIfCurrent(prefs, sessionToken, "play_http_$code")
+                                if (invalidated) {
+                                    NocturneLog.w(TAG, "Monochrome playback session required/expired (HTTP $code); renewing in background")
+                                }
+                                PlayLookup.SessionRequired
+                            } else {
+                                PlayLookup.Failed
+                            }
+                        }
+                        code == 400 || code == 404 || code == 410 -> PlayLookup.Missing
+                        code == 429 -> {
+                            val waitMs = parseRetryAfterMs(resp.header("Retry-After"), body)
+                            NocturneLog.w(TAG, "Monochrome play endpoint rate limited (HTTP 429); retry in ${waitMs}ms")
+                            PlayLookup.Transient(waitMs, rateLimited = true)
+                        }
+                        code >= 500 -> {
+                            val waitMs = PLAY_NETWORK_BACKOFF_MS * (transientAttempts + 1)
+                            NocturneLog.w(TAG, "Monochrome play endpoint HTTP $code; retry in ${waitMs}ms")
+                            PlayLookup.Transient(waitMs, rateLimited = false)
+                        }
+                        !resp.isSuccessful -> PlayLookup.Failed
+                        else -> {
+                            val parsed = parsePlayResponse(body)
+                            if (parsed == null) PlayLookup.Failed else PlayLookup.Resolved(parsed)
+                        }
+                    }
+                }
+            }.getOrElse { e ->
+                val waitMs = PLAY_NETWORK_BACKOFF_MS * (transientAttempts + 1)
+                NocturneLog.w(TAG, "Monochrome play request failed (${e.message}); retry in ${waitMs}ms")
+                PlayLookup.Transient(waitMs, rateLimited = false)
+            }
+            if (outcome is PlayLookup.Transient) {
+                if (outcome.rateLimited) {
+                    if (rateLimitAttempts >= MAX_PLAY_RATE_LIMIT_RETRIES) return PlayLookup.Failed
+                    rateLimitAttempts += 1
+                } else {
+                    if (transientAttempts >= MAX_PLAY_TRANSIENT_RETRIES) return PlayLookup.Failed
+                    transientAttempts += 1
+                }
+                delay(outcome.waitMs)
+                continue
+            }
+            return outcome
+        }
+    }
+
+    private fun parseRetryAfterMs(headerValue: String?, body: String): Long {
+        val headerSecs = headerValue?.trim()?.toLongOrNull()
+        val bodySecs = runCatching { JSONObject(body).optLong("retryAfter", 0L) }
+            .getOrNull()
+            ?.takeIf { it > 0L }
+        val secs = when {
+            headerSecs != null && headerSecs > 0L -> headerSecs
+            bodySecs != null -> bodySecs
+            else -> 1L
+        }
+        return (secs * 1000L).coerceIn(250L, 3_000L)
+    }
+
+    private fun probeAudioUrl(
+        trackId: String,
+        audioUrl: String,
+        tier: MonochromeFocusQuality,
+        focusQuality: MonochromeFocusQuality,
+        sessionToken: String,
+        prefs: UserPreferencesManager?,
+    ): AudioProbe {
+        if (SourceResolver.isStreamUrlOrHostCooledDown(audioUrl)) {
+            return AudioProbe.RetryWithNextSource
+        }
         val req = Request.Builder()
-            .url(probeUrl)
+            .url(audioUrl)
             .header("User-Agent", USER_AGENT)
             .header("Accept", "audio/*, */*")
             .header("Range", "bytes=0-63")
@@ -502,31 +697,29 @@ class MonochromeSource(
             }.execute().use { resp ->
                 if (resp.code == 401 || resp.code == 403) {
                     val errBody = resp.body?.string().orEmpty()
-                    if (errBody.contains("SESSION_REQUIRED", ignoreCase = true) || resp.code == 401) {
-                        val invalidated = invalidateSessionIfCurrent(prefs, sessionToken, "probe_http_${resp.code}")
+                    val failedToken = extractSessionTokenFromUrl(audioUrl)
+                    // Only treat this as a session failure when the server says so or the URL was
+                    // actually session-signed. A signed Spectrima media URL returning 401/403 just
+                    // means the ephemeral media token expired, so ask the play endpoint for another
+                    // source instead of discarding a valid session.
+                    if (errBody.contains("SESSION_REQUIRED", ignoreCase = true) || (resp.code == 401 && failedToken != null)) {
+                        val invalidated = invalidateSessionIfCurrent(prefs, failedToken, "probe_http_${resp.code}")
                         if (invalidated) {
                             NocturneLog.w(TAG, "Monochrome playback session required/expired (HTTP ${resp.code}); renewing in background")
                         }
-                        return@use ProbeResult.SessionRequired
+                        return@use AudioProbe.SessionRequired
                     }
-                    return@use ProbeResult.RetryNextCandidate
-                }
-                if (resp.code == 404) {
-                    NocturneLog.d(TAG, "Monochrome HTTP 404 for $trackId q=${tier.listenParam}")
-                    return@use if (probeUrl.startsWith(API_V2_LISTEN_BASE)) {
-                        ProbeResult.NotFoundOnListen
-                    } else {
-                        ProbeResult.RetryNextCandidate
-                    }
+                    return@use AudioProbe.RetryWithNextSource
                 }
                 if (!resp.isSuccessful && resp.code != 206) {
-                    NocturneLog.w(TAG, "Monochrome HTTP ${resp.code} for $trackId url=${probeUrl.substringBefore('?')}")
-                    return@use ProbeResult.RetryNextCandidate
+                    NocturneLog.w(TAG, "Monochrome media HTTP ${resp.code} for $trackId q=${tier.listenParam}")
+                    return@use AudioProbe.RetryWithNextSource
                 }
 
                 val contentType = resp.header("Content-Type").orEmpty()
                 val headerBitrate = resp.header("X-Bitrate")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
-                val head = resp.body?.bytes() ?: ByteArray(0)
+                // Range request should only return a small prefix; peekBody also caps misbehaving servers.
+                val head = resp.peekBody(64).bytes()
                 val format = parseStreamFormat(
                     head = head,
                     contentType = contentType,
@@ -534,7 +727,7 @@ class MonochromeSource(
                     headerBitrateKbps = headerBitrate,
                 ) ?: run {
                     NocturneLog.w(TAG, "Monochrome rejected non-audio payload (ct=$contentType) for $trackId")
-                    return@use ProbeResult.RetryNextCandidate
+                    return@use AudioProbe.RetryWithNextSource
                 }
 
                 _sessionRequiredAlert.value = false
@@ -544,9 +737,9 @@ class MonochromeSource(
                     focusQuality.isLosslessTier -> format.isLossless != true
                     else -> tier != focusQuality
                 }
-                ProbeResult.Found(
+                AudioProbe.Found(
                     SourceStream(
-                        url = probeUrl,
+                        url = audioUrl,
                         format = format,
                         headers = mapOf("User-Agent" to USER_AGENT),
                         belowRequest = belowRequest,
@@ -556,14 +749,27 @@ class MonochromeSource(
             }
         }.getOrElse { e ->
             NocturneLog.w(TAG, "Probe failed for $trackId at ${tier.listenParam}: ${e.message}")
-            ProbeResult.RetryNextCandidate
+            AudioProbe.RetryWithNextSource
         }
     }
 
-    private sealed interface ProbeResult {
-        data class Found(val stream: SourceStream) : ProbeResult
-        data object SessionRequired : ProbeResult
-        data object NotFoundOnListen : ProbeResult
-        data object RetryNextCandidate : ProbeResult
+    private sealed interface PlayLookup {
+        data class Resolved(val resolution: PlayResolution) : PlayLookup
+        data class Transient(val waitMs: Long, val rateLimited: Boolean) : PlayLookup
+        data object Missing : PlayLookup
+        data object SessionRequired : PlayLookup
+        data object Failed : PlayLookup
+    }
+
+    private sealed interface AudioProbe {
+        data class Found(val stream: SourceStream) : AudioProbe
+        data object SessionRequired : AudioProbe
+        data object RetryWithNextSource : AudioProbe
+    }
+
+    private sealed interface TierResult {
+        data class Found(val stream: SourceStream) : TierResult
+        data object SessionRequired : TierResult
+        data object NextTier : TierResult
     }
 }

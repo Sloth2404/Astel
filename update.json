@@ -1,14 +1,14 @@
 {
-  "versionCode": 70,
-  "versionName": "1.8.61",
-  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.61/Astel-v1.8.61-release.apk",
+  "versionCode": 71,
+  "versionName": "1.8.62",
+  "downloadUrl": "https://github.com/Sloth2404/Astel/releases/download/v1.8.62/Astel-v1.8.62-release.apk",
   "size": "81.9 MB",
-  "releaseDate": "1 January 2027",
+  "releaseDate": "2 January 2027",
   "bannerUrl": "",
   "changelog": [
     {
-      "title": "Active Native Lossless session no longer errors",
-      "description": "Tapping the Native Lossless Session row while your session is already active/Verified no longer launches a new verification challenge or shows a session check error (such as HTTP 410). It now simply confirms that the session is active. The verification dialog still opens when a session is missing, expired, rejected by the server, or needs interactive renewal."
+      "title": "Native Lossless migrated to the new Monochrome API",
+      "description": "Monochrome retired the old apiv2.monochrome.st endpoints (they now return HTTP 410 Gone). Native Lossless now uses the current Spectrima/Jukebox API for catalog search, playback resolution and session exchange, restoring real FLAC lossless playback and fixing the session check error."
     }
   ],
   "additionalNotes": "This file is kept as a static informational manifest. The in-app updater reads the latest published release directly from the GitHub Releases API."

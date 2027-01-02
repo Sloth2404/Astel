@@ -101,21 +101,67 @@ class MonochromeQualityTest {
         assertTrue(first.isLossless)
 
         assertEquals(
-            "https://apiv2.monochrome.st/listen/x%3AQnpp66U7rRBULXxifblhJ?q=lossless&s=tok123",
-            MonochromeSource.buildStreamUrl("mono:track:x:Qnpp66U7rRBULXxifblhJ", MonochromeFocusQuality.HI_RES_LOSSLESS, "tok123"),
+            "https://api.spectrima.org/api/v2/play/x%3AQnpp66U7rRBULXxifblhJ?q=lossless",
+            MonochromeSource.buildPlayUrl("mono:track:x:Qnpp66U7rRBULXxifblhJ", MonochromeFocusQuality.HI_RES_LOSSLESS),
         )
         assertEquals(
-            "https://apiv2.monochrome.st/listen/x%3AQnpp66U7rRBULXxifblhJ?q=high&n=1&s=tok123",
-            MonochromeSource.buildListenUrl("x:Qnpp66U7rRBULXxifblhJ", MonochromeFocusQuality.HIGH, "tok123", attempt = 1),
-        )
-        assertEquals(
-            "https://apiv2.monochrome.st/default/track/154014286732070912?s=tok123",
-            MonochromeSource.buildDefaultTrackUrl("154014286732070912", "tok123"),
+            "https://api.spectrima.org/api/v2/play/x%3AQnpp66U7rRBULXxifblhJ?q=high&failed=rid123",
+            MonochromeSource.buildPlayUrl("x:Qnpp66U7rRBULXxifblhJ", MonochromeFocusQuality.HIGH, failedRid = "rid123"),
         )
         assertTrue(MonochromeSource.isNumericSnowflakeId("154014286732070912"))
         assertFalse(MonochromeSource.isNumericSnowflakeId("x:Qnpp66U7rRBULXxifblhJ"))
+        assertTrue(MonochromeSource.isMonochromeHostUrl("https://api.spectrima.org/api/media/audio/abc"))
+        assertTrue(MonochromeSource.isMonochromeHostUrl("https://api.jukebox.work/session"))
         assertTrue(MonochromeSource.isMonochromeHostUrl("https://apiv2.monochrome.st/listen/123?q=lossless"))
         assertFalse(MonochromeSource.isMonochromeHostUrl("https://music.youtube.com/watch?v=123"))
+        assertFalse(MonochromeSource.isMonochromeHostUrl("https://notmonochrome.st/audio"))
+    }
+
+    @Test
+    fun `monochrome play JSON resolves media URL and only signs session-host URLs`() {
+        val sampleJson = """
+            {
+              "url": "/api/media/audio/token123",
+              "rid": "rid-1",
+              "quality": "lossless",
+              "lossless": true,
+              "format": "flac",
+              "bitrate": 989,
+              "source": "Bromine"
+            }
+        """.trimIndent()
+
+        val parsed = MonochromeSource.parsePlayResponse(sampleJson)!!
+        assertEquals("/api/media/audio/token123", parsed.url)
+        assertEquals("rid-1", parsed.rid)
+        assertEquals("lossless", parsed.quality)
+        assertEquals(true, parsed.lossless)
+        assertEquals("flac", parsed.format)
+        assertEquals(989, parsed.bitrate)
+        assertEquals("Bromine", parsed.source)
+
+        assertEquals(
+            "https://api.spectrima.org/api/media/audio/token123",
+            MonochromeSource.resolvePlaybackUrl(parsed.url),
+        )
+        assertEquals(
+            "https://api.spectrima.org/api/media/audio/token123",
+            MonochromeSource.appendSessionTokenIfRequired(
+                "https://api.spectrima.org/api/media/audio/token123",
+                "tok",
+            ),
+        )
+        assertEquals(
+            "https://api.jukebox.work/v2/play/x?q=lossless&s=tok",
+            MonochromeSource.appendSessionTokenIfRequired(
+                "https://api.jukebox.work/v2/play/x?q=lossless",
+                "tok",
+            ),
+        )
+        assertEquals(null, MonochromeSource.parsePlayResponse("""{"error":"SESSION_REQUIRED"}"""))
+        assertEquals("https://api.jukebox.work/session", MonochromeSource.SESSION_ENDPOINT)
+        assertEquals("https://api.spectrima.org/api/catalog", MonochromeSource.API_CATALOG_BASE)
+        assertEquals("https://api.spectrima.org/api/v2/play", MonochromeSource.API_PLAY_BASE)
     }
 
     @Test
@@ -202,11 +248,11 @@ class MonochromeQualityTest {
     fun `extractSessionTokenFromUrl parses and decodes session parameter`() {
         assertEquals(
             "abc+123/xyz=",
-            MonochromeSource.extractSessionTokenFromUrl("https://apiv2.monochrome.st/listen/123?q=lossless&s=abc%2B123%2Fxyz%3D"),
+            MonochromeSource.extractSessionTokenFromUrl("https://api.jukebox.work/v2/play/123?q=lossless&s=abc%2B123%2Fxyz%3D"),
         )
         assertEquals(
             null,
-            MonochromeSource.extractSessionTokenFromUrl("https://apiv2.monochrome.st/listen/123?q=lossless"),
+            MonochromeSource.extractSessionTokenFromUrl("https://api.jukebox.work/v2/play/123?q=lossless"),
         )
         assertEquals(null, MonochromeSource.extractSessionTokenFromUrl(null))
     }
